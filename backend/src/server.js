@@ -15,6 +15,7 @@ import { createServer } from "http";
 import { initializeSocket } from "./lib/socket.js";
 import cron from "node-cron";
 import fs from "fs";
+import mongoose from "mongoose";
 
 const PORT = process.env.PORT || 9000;
 export const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
@@ -60,6 +61,12 @@ cron.schedule("0 * * * *", () => {
       });
     }
   });
+});
+
+//* used by Render's health check
+app.get("/api/health", (_req, res) => {
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({ status: dbReady ? "ok" : "db_unavailable" });
 });
 
 app.use("/api/users", userRoutes);
