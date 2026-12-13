@@ -1,5 +1,5 @@
 
-import { Library, ListMusic, PlayCircle, Users2 } from "lucide-react";
+import { Disc3, ListMusic, Mic2, Users2 } from "lucide-react";
 import StatsCard from "./StatsCard";
 import { useMusicStore } from "@/store/useMusicStore";
 
@@ -11,42 +11,37 @@ const DashboardStats = () => {
       icon: ListMusic,
       label: "Total Songs",
       value: stats.totalSongs.toString(),
-      bgColor: "bg-emerald-500/10",
-      iconColor: "text-emerald-500",
+      gradient: "from-saffron-300 to-orange-500",
     },
     {
-      icon: Library,
+      icon: Disc3,
       label: "Total Albums",
       value: stats.totalAlbums.toString(),
-      bgColor: "bg-violet-500/10",
-      iconColor: "text-violet-500",
+      gradient: "from-orange-400 to-rose-500",
+    },
+    {
+      icon: Mic2,
+      label: "Total Artists",
+      value: stats.totalArtists.toString(),
+      gradient: "from-rose-400 to-fuchsia-600",
     },
     {
       icon: Users2,
-      label: "Total Artists",
-      value: stats.totalArtists.toString(),
-      bgColor: "bg-orange-500/10",
-      iconColor: "text-orange-500",
-    },
-    {
-      icon: PlayCircle,
       label: "Total Users",
       value: stats.totalUsers.toLocaleString(),
-      bgColor: "bg-sky-500/10",
-      iconColor: "text-sky-500",
+      gradient: "from-amber-300 to-rose-400",
     },
   ];
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8 ">
+    <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {statsData.map((stat) => (
         <StatsCard
           key={stat.label}
           icon={stat.icon}
           label={stat.label}
           value={stat.value}
-          bgColor={stat.bgColor}
-          iconColor={stat.iconColor}
+          gradient={stat.gradient}
         />
       ))}
     </div>

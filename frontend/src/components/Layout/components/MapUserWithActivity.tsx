@@ -1,72 +1,61 @@
+import Equalizer from "@/components/Equalizer";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { cn } from "@/lib/utils";
 import { useChatStore } from "@/store/useChatStore";
 import { User } from "@/types";
-import { Music } from "lucide-react";
-import { useEffect, useState } from "react";
 
 type Props = {
-    selectUser: (user: User) => void;
-    user: User;
+  selectUser: (user: User) => void;
+  user: User;
 };
 
-const MapUserWithActivity = ({selectUser,user}: Props) => {
-    const { onlineUsers, userActivities } = useChatStore();
-    const [isPlaying, setIsPlaying] = useState(false);
-    const [activity, setActivity] = useState("");
-    useEffect(() => {
-        const activity = userActivities.get(user.clerkId);
-        if (activity) {
-            if(activity !== "Idle") setIsPlaying(true);
-            else setIsPlaying(false);
-        }
-        setActivity(activity || "Idle");
-    }, [userActivities, user.clerkId]);
+//* activity strings look like "Playing <title> by <artist>"
+const parseActivity = (activity: string | undefined) => {
+  const match = activity?.match(/^Playing (.+) by (.+)$/);
+  return match ? { title: match[1], artist: match[2] } : null;
+};
 
-    useEffect(() => {
-        console.log(userActivities, "userActivities");
-    },[userActivities]);
-  
+const MapUserWithActivity = ({ selectUser, user }: Props) => {
+  const isOnline = useChatStore((s) => s.onlineUsers.has(user.clerkId));
+  const activity = useChatStore((s) => s.userActivities.get(user.clerkId));
+  const playing = parseActivity(activity);
+
   return (
-    <div
+    <button
+      type="button"
       onClick={() => selectUser(user)}
-      key={user._id}
-      className="cursor-pointer hover:bg-zinc-800/50 p-3 rounded-md transition-colors group"
+      className="group w-full rounded-xl p-3 text-left transition-colors hover:bg-white/[0.05]"
     >
       <div className="flex items-start gap-3">
-        <div className="relative">
-          <Avatar className="size-10 border border-zinc-800">
+        <div className="relative shrink-0">
+          <Avatar className={cn("size-10 ring-2", playing ? "ring-saffron-400/60" : "ring-white/10")}>
             <AvatarImage src={user.imageUrl} alt={user.fullName} />
-            <AvatarFallback>{user.fullName[0]}</AvatarFallback>
+            <AvatarFallback className="bg-ink-700 text-sm">{user.fullName[0]}</AvatarFallback>
           </Avatar>
-          <div
-            className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-zinc-900 ${
-              onlineUsers.has(user.clerkId) ? "bg-green-500" : "bg-zinc-500"
-            }`}
-            aria-hidden={true}
+          <span
+            className={cn(
+              "absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-ink-900",
+              isOnline ? "bg-emerald-400" : "bg-stone-600"
+            )}
+            aria-label={isOnline ? "Online" : "Offline"}
           />
         </div>
-        <div className="flex-1 min-w-0 ">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="font-medium text-sm text-white">
-              {user.fullName}
-            </span>
-            {isPlaying && <Music className="size-3.5 text-blue-500 shrink-0" />}
+            <span className="truncate text-sm font-semibold text-white">{user.fullName}</span>
+            {playing && <Equalizer className="h-3 shrink-0" />}
           </div>
-          {isPlaying ? (
-            <div className="mt-1">
-              <div className="mt-1 text-sx text-white font-medium truncate">
-                {activity.replace("Playing", "").split("by")[0]}
-              </div>
-              <div className="text-xs text-zinc-400 truncate">
-                {activity.split("by")[1]}
-              </div>
+          {playing ? (
+            <div className="mt-0.5">
+              <div className="truncate text-xs font-medium text-saffron-200">{playing.title}</div>
+              <div className="truncate text-xs text-stone-400">{playing.artist}</div>
             </div>
           ) : (
-            <div className="mt-1 text-xs text-zinc-400">Idle</div>
+            <div className="mt-0.5 text-xs text-stone-500">{isOnline ? "Online · Idle" : "Offline"}</div>
           )}
         </div>
       </div>
-    </div>
+    </button>
   );
 };
 

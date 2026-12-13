@@ -6,8 +6,7 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node ./src/server.js",
     "dev": "nodemon ./src/server.js",
-    "seed:songs": "node ./src/seeds/songs.seed.js",
-    "seed:albums": "node ./src/seeds/albums.seed.js"
+    "seed": "node ./src/seeds/albums.seed.js"
   },
   "author": "",
   "license": "ISC",

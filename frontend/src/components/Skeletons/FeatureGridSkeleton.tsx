@@ -1,18 +1,17 @@
-const FeaturedGridSkeleton = () => {
-  return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+const FeaturedGridSkeleton = () => (
+  <div className="mb-10">
+    <div className="skeleton mb-4 h-7 w-36" />
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {Array.from({ length: 6 }).map((_, i) => (
-        <div
-          key={i}
-          className="flex items-center bg-zinc-800/50 rounded-md overflow-hidden animate-pulse"
-        >
-          <div className="w-16 sm:w-20 h-16 sm:h-20 bg-zinc-700 flex-shrink-0" />
-          <div className="flex-1 p-4">
-            <div className="h-4 bg-zinc-700 rounded w-3/4 mb-2" />
+        <div key={i} className="flex items-center gap-3 overflow-hidden rounded-xl bg-white/[0.03]">
+          <div className="skeleton size-16 shrink-0 rounded-none sm:size-[4.5rem]" />
+          <div className="flex-1 space-y-2 pr-4">
+            <div className="skeleton h-3.5 w-3/4" />
+            <div className="skeleton h-3 w-1/2" />
           </div>
         </div>
       ))}
     </div>
-  );
-};
+  </div>
+);
 export default FeaturedGridSkeleton;

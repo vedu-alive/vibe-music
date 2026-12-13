@@ -16,7 +16,7 @@ const SongsTable = () => {
   if (isSongsLoading) {
     return (
       <div className="flex items-center justify-center py-8">
-        <div className="text-zinc-400">Loading songs...</div>
+        <div className="text-stone-400">Loading songs...</div>
       </div>
     );
   }
@@ -24,7 +24,7 @@ const SongsTable = () => {
   if (songsError) {
     return (
       <div className="flex items-center justify-center py-8">
-        <div className="text-red-400">{songsError}</div>
+        <div className="text-rose-400">{songsError}</div>
       </div>
     );
   }
@@ -32,7 +32,7 @@ const SongsTable = () => {
   return (
     <Table>
       <TableHeader>
-        <TableRow className="hover:bg-zinc-800/50">
+        <TableRow className="border-white/[0.06] hover:bg-white/[0.03]">
           <TableHead className="w-[50px]"></TableHead>
           <TableHead>Title</TableHead>
           <TableHead>Artist</TableHead>
@@ -43,18 +43,18 @@ const SongsTable = () => {
 
       <TableBody>
         {songs.map((song) => (
-          <TableRow key={song._id} className="hover:bg-zinc-800/50">
+          <TableRow key={song._id} className="border-white/[0.06] hover:bg-white/[0.03]">
             <TableCell>
               <img
                 src={song.imageUrl}
                 alt={song.title}
-                className="size-10 rounded object-cover"
+                className="size-11 rounded-lg object-cover shadow-md"
               />
             </TableCell>
-            <TableCell className="font-medium">{song.title}</TableCell>
+            <TableCell className="font-semibold text-white">{song.title}</TableCell>
             <TableCell>{song.artist}</TableCell>
             <TableCell>
-              <span className="inline-flex items-center gap-1 text-zinc-400">
+              <span className="inline-flex items-center gap-1 text-stone-400">
                 <Calendar className="h-4 w-4" />
                 {song.createdAt.split("T")[0]}
               </span>
@@ -65,8 +65,9 @@ const SongsTable = () => {
                 <Button
                   variant={"ghost"}
                   size={"sm"}
-                  className="text-red-400 hover:text-red-300 hover:bg-red-400/10"
-                  onClick={() => deleteSong(song._id)}
+                  className="rounded-full text-rose-400 hover:bg-rose-400/10 hover:text-rose-300"
+                  onClick={() => window.confirm(`Delete "${song.title}"?`) && deleteSong(song._id)}
+                  aria-label={`Delete ${song.title}`}
                 >
                   <Trash2 className="size-4" />
                 </Button>

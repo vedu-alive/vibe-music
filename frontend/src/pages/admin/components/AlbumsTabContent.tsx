@@ -12,15 +12,15 @@ import AddAlbumDialog from "./AddAlbumDialog";
 
 const AlbumsTabContent = () => {
   return (
-    <Card className="bg-zinc-800/50 border-zinc-700/50">
+    <Card className="rounded-2xl border-white/[0.07] bg-white/[0.035] backdrop-blur-xl">
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle className="flex items-center gap-2">
-              <Library className="h-5 w-5 text-violet-500" />
+            <CardTitle className="heading-display flex items-center gap-2 text-xl font-semibold">
+              <Library className="h-5 w-5 text-saffron-400" />
               Albums Library
             </CardTitle>
-            <CardDescription>Manage your album collection</CardDescription>
+            <CardDescription className="text-stone-400">Manage your album collection</CardDescription>
           </div>
           <AddAlbumDialog />
         </div>

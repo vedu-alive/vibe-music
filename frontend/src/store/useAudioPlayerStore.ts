@@ -1,139 +1,142 @@
 import { create } from "zustand";
 import { Song } from "@/types";
 import { useChatStore } from "./useChatStore";
+import { audioElementRef } from "@/lib/audioElement";
+
+export type RepeatMode = "off" | "all" | "one";
 
 interface AudioPlayerStore {
   currentSong: Song | null;
   isPlaying: boolean;
   queue: Song[];
   currentIndex: number;
+  shuffle: boolean;
+  repeat: RepeatMode;
+  //* indexes played before the current one, so "previous" works while shuffled
+  history: number[];
   playAlbum: (songs: Song[], index?: number) => void;
-  inititializeQueue: (songs: Song[]) => void;
+  initializeQueue: (songs: Song[]) => void;
   setCurrentSong: (song: Song | null) => void;
   togglePlay: () => void;
   playNext: () => void;
   playPrev: () => void;
+  toggleShuffle: () => void;
+  cycleRepeat: () => void;
 }
 
-export const useAudioPlayerStore = create<AudioPlayerStore>((set, get) => ({
-  currentSong: null,
-  isPlaying: false,
-  queue: [],
-  currentIndex: -1,
-  inititializeQueue: (songs) => {
-    set({
-      queue: songs,
-      currentIndex: get().currentIndex === -1 ? 0 : get().currentIndex,
-      currentSong: get().currentSong || songs[0],
-    });
-  },
-  playAlbum: (songs, index = 0) => {
-    if (songs.length === 0) return;
+const broadcastActivity = (song: Song | null, playing: boolean) => {
+  useChatStore
+    .getState()
+    .updateActivity(playing && song ? `Playing ${song.title} by ${song.artist}` : "Idle");
+};
 
-    const song = songs[index];
+const restartCurrentSong = () => {
+  const audio = audioElementRef.current;
+  if (!audio) return;
+  audio.currentTime = 0;
+  audio.play().catch(() => {});
+};
 
-    //* get socket from chatStore
-    const socket = useChatStore.getState().socket;
-    if (socket.auth) {
-      socket.emit("update_activity", {
-        userId: socket.auth.userId,
-        activity: `Playing ${song.title} by ${song.artist}`,
-      });
-    }
+const randomOtherIndex = (length: number, current: number) => {
+  if (length <= 1) return 0;
+  const offset = 1 + Math.floor(Math.random() * (length - 1));
+  return (current + offset) % length;
+};
 
-    set({
-      queue: songs,
-      currentIndex: index,
-      currentSong: song,
-      isPlaying: true,
-    });
-  },
-  setCurrentSong: (song) => {
+export const useAudioPlayerStore = create<AudioPlayerStore>((set, get) => {
+  const playIndex = (index: number, history = get().history) => {
+    const { queue, currentSong } = get();
+    const song = queue[index];
     if (!song) return;
+    if (song._id === currentSong?._id) restartCurrentSong();
+    set({ currentSong: song, currentIndex: index, isPlaying: true, history });
+    broadcastActivity(song, true);
+  };
 
-    //* get socket from chatStore
-    const socket = useChatStore.getState().socket;
-    if (socket.auth) {
-      socket.emit("update_activity", {
-        userId: socket.auth.userId,
-        activity: `Playing ${song.title} by ${song.artist}`,
-      });
-    }
+  return {
+    currentSong: null,
+    isPlaying: false,
+    queue: [],
+    currentIndex: -1,
+    shuffle: false,
+    repeat: "off",
+    history: [],
 
-    const songIdx = get().queue.findIndex((s) => s._id === song._id);
-    set({
-      currentSong: song,
-      currentIndex: songIdx !== -1 ? songIdx : get().currentIndex,
-      isPlaying: true,
-    });
-  },
-  togglePlay: () => {
-    const isPlaying = get().isPlaying;
+    initializeQueue: (songs) => {
+      //* don't hijack a queue the user has started (e.g. an album)
+      if (get().currentSong) return;
+      set({ queue: songs, currentIndex: songs.length ? 0 : -1, currentSong: songs[0] ?? null, history: [] });
+    },
 
-    const currentSong = get().currentSong;
-    //* get socket from chatStore
-    const socket = useChatStore.getState().socket;
+    playAlbum: (songs, index = 0) => {
+      if (songs.length === 0) return;
+      set({ queue: songs, history: [] });
+      playIndex(index, []);
+    },
 
-    set({ isPlaying: !isPlaying });
-    if (socket.auth) {
-      socket.emit("update_activity", {
-        userId: socket.auth.userId,
-        activity:
-          !isPlaying && currentSong
-            ? `Playing ${currentSong.title} by ${currentSong.artist}`
-            : "Idle",
-      });
-    }
-  },
-  playNext: () => {
-    const { queue, currentIndex } = get();
-    //* get socket from chatStore
-    const socket = useChatStore.getState().socket;
-    const nextIndex = currentIndex + 1;
-    if (nextIndex >= queue.length) {
-      if (socket.auth) {
-        socket.emit("update_activity", {
-          userId: socket.auth.userId,
-          activity: "Idle",
-        });
+    setCurrentSong: (song) => {
+      if (!song) return;
+      const { queue, currentIndex, history } = get();
+      let songIdx = queue.findIndex((s) => s._id === song._id);
+      if (songIdx === -1) {
+        //* song from outside the queue: play it next in the current queue
+        const insertAt = currentIndex + 1;
+        set({ queue: [...queue.slice(0, insertAt), song, ...queue.slice(insertAt)] });
+        songIdx = insertAt;
       }
-      set({ isPlaying: false });
-      return;
-    }
-    const nextSong = queue[nextIndex];
+      playIndex(songIdx, currentIndex >= 0 ? [...history, currentIndex] : history);
+    },
 
-    if (socket.auth) {
-      socket.emit("update_activity", {
-        userId: socket.auth.userId,
-        activity: `Playing ${nextSong.title} by ${nextSong.artist}`,
-      });
-    }
-    set({ currentSong: nextSong, currentIndex: nextIndex, isPlaying: true });
-  },
-  playPrev: () => {
-    const { queue, currentIndex } = get();
-    //* get socket from chatStore
-    const socket = useChatStore.getState().socket;
-    const prevIndex = currentIndex - 1;
-    if (prevIndex < 0) {
+    togglePlay: () => {
+      const { isPlaying, currentSong } = get();
+      if (!currentSong) return;
+      set({ isPlaying: !isPlaying });
+      broadcastActivity(currentSong, !isPlaying);
+    },
 
-      if (socket.auth) {
-        socket.emit("update_activity", {
-          userId: socket.auth.userId,
-          activity: `Idle`,
-        });
+    playNext: () => {
+      const { queue, currentIndex, shuffle, repeat, history } = get();
+      if (queue.length === 0) return;
+
+      let nextIndex: number;
+      if (shuffle) {
+        nextIndex = randomOtherIndex(queue.length, currentIndex);
+      } else if (currentIndex + 1 < queue.length) {
+        nextIndex = currentIndex + 1;
+      } else if (repeat !== "off") {
+        nextIndex = 0;
+      } else {
+        //* end of the queue
+        set({ isPlaying: false });
+        broadcastActivity(null, false);
+        return;
       }
-      set({ isPlaying: false });
-      return;
-    }
+      playIndex(nextIndex, [...history, currentIndex].slice(-100));
+    },
 
-    const prevSong = queue[prevIndex];
-    if (socket.auth) {
-      socket.emit("update_activity", {
-        userId: socket.auth.userId,
-        activity: `Playing ${prevSong.title} by ${prevSong.artist}`,
-      });
-    }
-    set({ currentSong: prevSong, currentIndex: prevIndex, isPlaying: true });
-  },
-}));
+    playPrev: () => {
+      const { currentIndex, history } = get();
+      //* restart the current song if it has been playing for a few seconds
+      if ((audioElementRef.current?.currentTime ?? 0) > 3) {
+        restartCurrentSong();
+        return;
+      }
+      if (history.length > 0) {
+        playIndex(history[history.length - 1], history.slice(0, -1));
+        return;
+      }
+      if (currentIndex > 0) {
+        playIndex(currentIndex - 1, []);
+        return;
+      }
+      restartCurrentSong();
+    },
+
+    toggleShuffle: () => set({ shuffle: !get().shuffle }),
+
+    cycleRepeat: () => {
+      const order: RepeatMode[] = ["off", "all", "one"];
+      set({ repeat: order[(order.indexOf(get().repeat) + 1) % order.length] });
+    },
+  };
+});

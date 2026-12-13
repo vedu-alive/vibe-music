@@ -1,37 +1,45 @@
-import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useAudioPlayerStore } from "@/store/useAudioPlayerStore";
-import { Song } from "@/types"
+import { Song } from "@/types";
 import { Pause, Play } from "lucide-react";
 
 type Props = {
-    song: Song;
-}
+  song: Song;
+  className?: string;
+  size?: "sm" | "md";
+};
 
-const PlayButton = ({ song }: Props) => {
-    const { currentSong, isPlaying, setCurrentSong, togglePlay } = useAudioPlayerStore();
-    const isCurrentSong = currentSong?._id === song._id;
-    const handlePlay = () => {
-        if (isCurrentSong) {
-            togglePlay();
-        } else {
-            setCurrentSong(song);
-        }
-    }
+const PlayButton = ({ song, className, size = "md" }: Props) => {
+  const { currentSong, isPlaying, setCurrentSong, togglePlay } = useAudioPlayerStore();
+  const isCurrentSong = currentSong?._id === song._id;
+  const showPause = isPlaying && isCurrentSong;
+
+  const handlePlay = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isCurrentSong) togglePlay();
+    else setCurrentSong(song);
+  };
+
   return (
-      <Button
-          size={'icon'}
-      className={`absolute bottom-2 right-2 hover:bg-blue-400 bg-blue-500/70 hover:scale-105 transition-all opacity-0 translate-y-2 group-hover:translate-y-0 ${
-        isCurrentSong ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-      }`}
+    <button
+      type="button"
       onClick={handlePlay}
-    >
-      {isPlaying && isCurrentSong ? (
-        <Pause className="size-2 text-white" />
-      ) : (
-        <Play className="size-2 text-white" />
+      aria-label={showPause ? `Pause ${song.title}` : `Play ${song.title}`}
+      className={cn(
+        "btn-brand flex items-center justify-center rounded-full",
+        size === "md" ? "size-12" : "size-9",
+        "translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100",
+        isCurrentSong && "translate-y-0 opacity-100",
+        className
       )}
-    </Button>
+    >
+      {showPause ? (
+        <Pause className={cn("fill-current", size === "md" ? "size-5" : "size-4")} />
+      ) : (
+        <Play className={cn("ml-0.5 fill-current", size === "md" ? "size-5" : "size-4")} />
+      )}
+    </button>
   );
-}
+};
 
-export default PlayButton
+export default PlayButton;

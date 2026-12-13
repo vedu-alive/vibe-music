@@ -1,5 +1,5 @@
+import "dotenv/config";
 import express from "express";
-import dotenv from "dotenv";
 import { clerkMiddleware } from "@clerk/express";
 import userRoutes from "./routes/user.route.js";
 import adminRoutes from "./routes/admin.route.js";
@@ -13,14 +13,15 @@ import fileUpload from "express-fileupload";
 import path from "path";
 import { createServer } from "http";
 import { initializeSocket } from "./lib/socket.js";
-import cron from 'node-cron';
-import fs from 'fs';
+import cron from "node-cron";
+import fs from "fs";
 
 const PORT = process.env.PORT || 9000;
-dotenv.config();
+export const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
 
 const app = express();
 const __dirname = path.resolve();
+const TMP_DIR = path.join(__dirname, "tmp");
 
 const httpServer = createServer(app);
 
@@ -28,45 +29,39 @@ initializeSocket(httpServer);
 
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: CLIENT_URL,
     credentials: true,
   })
 );
+app.use(express.json());
 app.use(clerkMiddleware()); //* will add auth to all requests
 app.use(
   fileUpload({
     useTempFiles: true,
-    tempFileDir: path.join(__dirname, "tmp"),
+    tempFileDir: TMP_DIR,
     createParentPath: true,
     limits: { fileSize: 10 * 1024 * 1024 }, //* 10MB max file size
     abortOnLimit: true,
   })
 );
 
-//* cron job to delet temp files in every 1 hour
-cron.schedule('0 * * * *', () => {
-  const directory = path.join(process.cwd(), "tmp");
-  if (fs.existsSync(directory)) {
-    fs.readdir(directory, (err, files) => {
-      if (err) {
-        console.error(err);
-        return;
-      }
-      for (const file of files) {
-        fs.unlink(path.join(directory, file), (err) => {
-          if (err) {
-            console.error(err);
-            return;
-          }
-        });
-      }
-    });
-  }
-  
-
+//* cron job to delete stale temp files every hour
+cron.schedule("0 * * * *", () => {
+  if (!fs.existsSync(TMP_DIR)) return;
+  const oneHourAgo = Date.now() - 60 * 60 * 1000;
+  fs.readdir(TMP_DIR, (err, files) => {
+    if (err) return console.error(err);
+    for (const file of files) {
+      const filePath = path.join(TMP_DIR, file);
+      fs.stat(filePath, (statErr, stats) => {
+        //* skip files that may still be part of an in-flight upload
+        if (statErr || stats.mtimeMs > oneHourAgo) return;
+        fs.unlink(filePath, (unlinkErr) => unlinkErr && console.error(unlinkErr));
+      });
+    }
+  });
 });
 
-app.use(express.json());
 app.use("/api/users", userRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
@@ -80,10 +75,16 @@ if (process.env.NODE_ENV === "production") {
     res.sendFile(path.join(__dirname, "../frontend/dist/index.html"));
   });
 }
+
 // error handler
 app.use((error, _req, res, _next) => {
   console.error(error);
-  return res.status(500).json({ message: error.message });
+  const status = error.status || 500;
+  const message =
+    status === 500 && process.env.NODE_ENV === "production"
+      ? "Internal server error"
+      : error.message;
+  return res.status(status).json({ message });
 });
 
 httpServer.listen(PORT, () => {

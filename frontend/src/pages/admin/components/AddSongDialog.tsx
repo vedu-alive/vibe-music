@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 
-import { axiosInstance } from "@/lib/axios";
+import { axiosInstance, getErrorMessage } from "@/lib/axios";
 import { useMusicStore } from "@/store/useMusicStore";
 
 import { Plus, Upload } from "lucide-react";
@@ -27,7 +27,7 @@ interface NewSong {
 }
 
 const AddSongDialog = () => {
-  const { albums } = useMusicStore();
+  const { albums, refreshAdminData } = useMusicStore();
   const [songDialogOpen, setSongDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -49,33 +49,49 @@ const AddSongDialog = () => {
   const audioInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
+  //* read the duration from the file instead of asking the admin to type it
+  const handleAudioSelect = (file: File | undefined) => {
+    if (!file) return;
+    setFiles((prev) => ({ ...prev, audio: file }));
+    const url = URL.createObjectURL(file);
+    const probe = new Audio();
+    probe.preload = "metadata";
+    probe.onloadedmetadata = () => {
+      if (Number.isFinite(probe.duration)) {
+        setNewSong((prev) => ({ ...prev, duration: String(Math.round(probe.duration)) }));
+      }
+      URL.revokeObjectURL(url);
+    };
+    probe.onerror = () => URL.revokeObjectURL(url);
+    probe.src = url;
+  };
+
   const handleSubmit = async () => {
+    if (!files.audio || !files.image) {
+      toast.error("Please choose both an audio file and artwork");
+      return;
+    }
+    if (!newSong.title.trim() || !newSong.artist.trim()) {
+      toast.error("Title and artist are required");
+      return;
+    }
     setIsLoading(true);
 
     try {
-      if (!files.audio) {
-        return toast.error("Please upload audio files");
-      }
 
       const formData = new FormData();
 
-      formData.append("title", newSong.title);
-      formData.append("artist", newSong.artist);
+      formData.append("title", newSong.title.trim());
+      formData.append("artist", newSong.artist.trim());
       formData.append("duration", newSong.duration);
       if (newSong.album && newSong.album !== "none") {
         formData.append("albumId", newSong.album);
       }
 
       formData.append("audioFile", files.audio);
-      if (files?.image) {
-        formData.append("imageFile", files.image);
-      }
+      formData.append("imageFile", files.image);
 
-      await axiosInstance.post("/admin/songs", formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      });
+      await axiosInstance.post("/admin/songs", formData);
 
       setNewSong({
         title: "",
@@ -90,8 +106,9 @@ const AddSongDialog = () => {
       });
       setSongDialogOpen(false);
       toast.success("Song added successfully");
-    } catch (error: any) {
-      toast.error("Failed to add song: " + error.message);
+      refreshAdminData();
+    } catch (error) {
+      toast.error("Failed to add song: " + getErrorMessage(error));
     } finally {
       setIsLoading(false);
     }
@@ -100,13 +117,13 @@ const AddSongDialog = () => {
   return (
     <Dialog open={songDialogOpen} onOpenChange={setSongDialogOpen}>
       <DialogTrigger asChild>
-        <Button className="bg-emerald-500 hover:bg-emerald-600 text-black">
+        <Button className="btn-brand rounded-full px-5">
           <Plus className="mr-2 h-4 w-4" />
           Add Song
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="bg-zinc-900 border-zinc-700 max-h-[80vh] overflow-auto">
+      <DialogContent className="rounded-2xl border-white/10 bg-ink-900/95 backdrop-blur-2xl max-h-[80vh] overflow-auto">
         <DialogHeader>
           <DialogTitle>Add New Song</DialogTitle>
           <DialogDescription>
@@ -120,9 +137,7 @@ const AddSongDialog = () => {
             accept="audio/*"
             ref={audioInputRef}
             hidden
-            onChange={(e) =>
-              setFiles((prev) => ({ ...prev, audio: e.target.files![0] }))
-            }
+            onChange={(e) => handleAudioSelect(e.target.files?.[0])}
           />
 
           <input
@@ -130,33 +145,34 @@ const AddSongDialog = () => {
             ref={imageInputRef}
             className="hidden"
             accept="image/*"
-            onChange={(e) =>
-              setFiles((prev) => ({ ...prev, image: e.target.files![0] }))
-            }
+            onChange={(e) => {
+              const image = e.target.files?.[0];
+              if (image) setFiles((prev) => ({ ...prev, image }));
+            }}
           />
 
           {/* image upload area */}
           <div
-            className="flex items-center justify-center p-6 border-2 border-dashed border-zinc-700 rounded-lg cursor-pointer"
+            className="flex items-center justify-center p-6 border-2 border-dashed border-white/10 rounded-xl cursor-pointer transition-colors hover:border-saffron-400/50 hover:bg-saffron-400/[0.03]"
             onClick={() => imageInputRef.current?.click()}
           >
             <div className="text-center">
               {files.image ? (
                 <div className="space-y-2">
-                  <div className="text-sm text-emerald-500">
+                  <div className="text-sm text-saffron-300">
                     Image selected:
                   </div>
-                  <div className="text-xs text-zinc-400">
+                  <div className="text-xs text-stone-400">
                     {files.image.name.slice(0, 20)}
                   </div>
                 </div>
               ) : (
                 <>
-                  <div className="p-3 bg-zinc-800 rounded-full inline-block mb-2">
-                    <Upload className="h-6 w-6 text-zinc-400" />
+                  <div className="p-3 bg-white/[0.06] rounded-full inline-block mb-2">
+                    <Upload className="h-6 w-6 text-stone-400" />
                   </div>
-                  <div className="text-sm text-zinc-400 mb-2">
-                    Upload artwork
+                  <div className="text-sm text-stone-400 mb-2">
+                    Upload artwork (required)
                   </div>
                   <Button variant="outline" size="sm" className="text-xs">
                     Choose File
@@ -190,7 +206,7 @@ const AddSongDialog = () => {
               onChange={(e) =>
                 setNewSong({ ...newSong, title: e.target.value })
               }
-              className="bg-zinc-800 border-zinc-700"
+              className="border-white/10 bg-white/[0.04]"
             />
           </div>
 
@@ -201,7 +217,7 @@ const AddSongDialog = () => {
               onChange={(e) =>
                 setNewSong({ ...newSong, artist: e.target.value })
               }
-              className="bg-zinc-800 border-zinc-700"
+              className="border-white/10 bg-white/[0.04]"
             />
           </div>
 
@@ -214,7 +230,7 @@ const AddSongDialog = () => {
               onChange={(e) =>
                 setNewSong({ ...newSong, duration: e.target.value || "0" })
               }
-              className="bg-zinc-800 border-zinc-700"
+              className="border-white/10 bg-white/[0.04]"
             />
           </div>
 
@@ -226,10 +242,10 @@ const AddSongDialog = () => {
                 setNewSong({ ...newSong, album: value })
               }
             >
-              <SelectTrigger className="bg-zinc-800 border-zinc-700">
+              <SelectTrigger className="border-white/10 bg-white/[0.04]">
                 <SelectValue placeholder="Select album" />
               </SelectTrigger>
-              <SelectContent className="bg-zinc-800 border-zinc-700">
+              <SelectContent className="border-white/10 bg-white/[0.04]">
                 <SelectItem value="none">No Album (Single)</SelectItem>
                 {albums.map((album) => (
                   <SelectItem key={album._id} value={album._id}>
@@ -249,7 +265,13 @@ const AddSongDialog = () => {
           >
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={isLoading}>
+          <Button
+            onClick={handleSubmit}
+            className="btn-brand rounded-full px-5"
+            disabled={
+              isLoading || !files.audio || !files.image || !newSong.title.trim() || !newSong.artist.trim()
+            }
+          >
             {isLoading ? "Uploading..." : "Add Song"}
           </Button>
         </DialogFooter>

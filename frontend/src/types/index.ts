@@ -15,7 +15,7 @@ export interface Album {
 	title: string;
 	artist: string;
 	imageUrl: string;
-	releaseYear: number;
+	releaseYear?: number;
 	songs: Song[];
 }
 
@@ -40,11 +40,4 @@ export interface User {
 	clerkId: string;
 	fullName: string;
 	imageUrl: string;
-}
-
-export interface Stats {
-	totalSongs: number;
-	totalAlbums: number;
-	totalUsers: number;
-	totalArtists: number;
 }

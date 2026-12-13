@@ -1,44 +1,39 @@
-import { Home, Music2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowLeft, Home } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { Logo } from "@/assets/Logo";
 
 export default function Error404() {
   const navigate = useNavigate();
 
   return (
-    <div className="h-screen bg-neutral-900 flex items-center justify-center">
-      <div className="text-center space-y-8 px-4">
-        {/* Large animated musical note */}
-        <div className="flex justify-center animate-bounce">
-          <Music2 className="h-24 w-24 text-blue-500" />
+    <div className="flex h-full items-center justify-center p-6">
+      <div className="space-y-8 text-center animate-fade-up">
+        <div className="relative mx-auto w-fit">
+          <div className="absolute -inset-8 rounded-full bg-brand opacity-25 blur-3xl" aria-hidden />
+          <Logo className="relative size-20 -rotate-6" />
         </div>
-
-        {/* Error message */}
-        <div className="space-y-4">
-          <h1 className="text-7xl font-bold text-white">404</h1>
-          <h2 className="text-2xl font-semibold text-white">Page not found</h2>
-          <p className="text-neutral-400 max-w-md mx-auto">
-            Looks like this track got lost in the shuffle. Let's get you back to
-            the music.
+        <div className="space-y-3">
+          <h1 className="heading-display text-8xl font-semibold text-gradient">404</h1>
+          <h2 className="heading-display text-2xl font-semibold text-white">This track skipped a beat</h2>
+          <p className="mx-auto max-w-md text-stone-400">
+            Looks like this page got lost in the shuffle. Let's get you back to the music.
           </p>
         </div>
-
-        {/* Action buttons */}
-        <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mt-8">
-          <Button
+        <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <button
+            type="button"
             onClick={() => navigate(-1)}
-            variant="outline"
-            className="bg-neutral-800 hover:bg-neutral-700 text-white border-neutral-700 w-full sm:w-auto"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-6 text-sm font-semibold text-white transition-colors hover:bg-white/[0.1] sm:w-auto"
           >
-            Go Back
-          </Button>
-          <Button
+            <ArrowLeft className="size-4" /> Go back
+          </button>
+          <button
+            type="button"
             onClick={() => navigate("/")}
-            className="bg-blue-500 hover:bg-blue-600 text-white w-full sm:w-auto"
+            className="btn-brand inline-flex h-11 w-full items-center justify-center gap-2 rounded-full px-6 text-sm sm:w-auto"
           >
-            <Home className="mr-2 h-4 w-4" />
-            Back to Home
-          </Button>
+            <Home className="size-4" /> Back to home
+          </button>
         </div>
       </div>
     </div>

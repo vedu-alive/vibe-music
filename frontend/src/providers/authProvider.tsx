@@ -1,48 +1,56 @@
-import { axiosInstance } from "@/lib/axios";
+import { setTokenGetter } from "@/lib/axios";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useChatStore } from "@/store/useChatStore";
 import { useAuth } from "@clerk/clerk-react";
-import { Loader } from "lucide-react";
+import { Logo } from "@/assets/Logo";
 import { useEffect, useState } from "react";
 
-const updateApiToken = (token: string | null) => {
-  if (token)
-    axiosInstance.defaults.headers["Authorization"] = `Bearer ${token}`;
-  else delete axiosInstance.defaults.headers["Authorization"];
-};
 const AuthProvider = ({ children }: { children: React.ReactNode }) => {
-  const { getToken, userId } = useAuth();
-  const { checkAdmin } = useAuthStore();
+  const { getToken, userId, isLoaded } = useAuth();
+  const checkAdmin = useAuthStore((s) => s.checkAdmin);
+  const resetAuth = useAuthStore((s) => s.reset);
+  const initializeSocket = useChatStore((s) => s.initializeSocket);
+  const disconnectSocket = useChatStore((s) => s.disconnectSocket);
   const [loading, setLoading] = useState(true);
-  const { initializeSocket, disconnectSocket } = useChatStore();
+
   useEffect(() => {
-    const initAuth = async () => {
-      try {
-        const token = await getToken();
-        updateApiToken(token);
-        if (token) {
-          await checkAdmin();
-          //* init socket
-          if (userId) initializeSocket(userId);
-        }
-      } catch (error) {
-        updateApiToken(null);
-        console.error("Error in auth provider", error);
-      } finally {
+    if (!isLoaded) return;
+    setTokenGetter(userId ? () => getToken() : null);
+
+    if (!userId) {
+      resetAuth();
+      disconnectSocket();
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      await checkAdmin();
+      if (!cancelled) {
+        initializeSocket(userId);
         setLoading(false);
       }
+    })();
+
+    return () => {
+      cancelled = true;
+      disconnectSocket();
     };
-    initAuth();
-    return ()=> disconnectSocket();
-  }, [getToken, checkAdmin, disconnectSocket, initializeSocket, userId]);
+  }, [isLoaded, userId, getToken, checkAdmin, resetAuth, initializeSocket, disconnectSocket]);
+
   if (loading)
     return (
-      <div className="h-screen w-full flex items-center justify-center">
-        <Loader className="size-8 animate-spin text-blue-500" />
+      <div className="flex h-screen w-full flex-col items-center justify-center gap-5 bg-ink-950">
+        <div className="relative">
+          <div className="absolute -inset-6 animate-pulse rounded-full bg-brand opacity-30 blur-2xl" aria-hidden />
+          <Logo animated className="relative size-14" />
+        </div>
+        <span className="sr-only">Loading</span>
       </div>
     );
 
-  return <div>{children}</div>;
+  return <>{children}</>;
 };
 
 export default AuthProvider;

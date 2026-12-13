@@ -12,8 +12,10 @@ import {
 } from "../middleware/auth.middleware.js";
 const router = Router();
 
+//* any signed-in user may ask whether they are an admin
+router.get("/check", protectedRoutes, checkAdmin);
+
 router.use(protectedRoutes, requireAdmin);
-router.get("/check", checkAdmin);
 router.post("/songs", createSong);
 router.delete("/songs/:id", deleteSong);
 router.post("/albums", createAlbum);

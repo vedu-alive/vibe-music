@@ -1,44 +1,63 @@
+import { audioElementRef } from "@/lib/audioElement";
 import { useAudioPlayerStore } from "@/store/useAudioPlayerStore";
 import { useEffect, useRef } from "react";
 
 const AudioPlayer = () => {
   const audioRef = useRef<HTMLAudioElement>(null);
   const prevSongRef = useRef<string | null>(null);
-  const { currentSong, isPlaying, playNext } = useAudioPlayerStore();
-  //* play/pause logic
-  useEffect(() => {
-    if (isPlaying) audioRef.current?.play();
-    else audioRef.current?.pause();
-  }, [isPlaying]);
-  //* handle music end logic
-  useEffect(() => {
-    const handleEnded = () => {
-      playNext();
-    };
-    const audio = audioRef.current;
-    audio?.addEventListener("ended", handleEnded);
-    return () => audio?.removeEventListener("ended", handleEnded);
-  }, [playNext]);
+  const currentSong = useAudioPlayerStore((s) => s.currentSong);
+  const isPlaying = useAudioPlayerStore((s) => s.isPlaying);
 
-  //* handle song change logic
   useEffect(() => {
-    if (!currentSong || !audioRef.current) return;
+    audioElementRef.current = audioRef.current;
+    return () => {
+      audioElementRef.current = null;
+    };
+  }, []);
+
+  //* song change: load the new source
+  useEffect(() => {
     const audio = audioRef.current;
-    //* check for new song
-    const isSongChange = prevSongRef.current !== currentSong?.audioUrl;
-    if (isSongChange) {
-      audio.src = currentSong?.audioUrl;
-      //* reset playback time
+    if (!currentSong || !audio) return;
+    if (prevSongRef.current !== currentSong.audioUrl) {
+      audio.src = currentSong.audioUrl;
       audio.currentTime = 0;
-      prevSongRef.current = currentSong?.audioUrl;
-      if(isPlaying) audio.play();
+      prevSongRef.current = currentSong.audioUrl;
     }
-  }, [currentSong, isPlaying]);
-  return (
-    <div>
-      <audio ref={audioRef} />
-    </div>
-  );
+  }, [currentSong]);
+
+  //* play / pause
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !currentSong) return;
+    if (isPlaying) {
+      audio.play().catch((err) => {
+        //* autoplay blocked or source failed: reflect reality in the UI
+        if (err.name !== "AbortError") useAudioPlayerStore.setState({ isPlaying: false });
+      });
+    } else {
+      audio.pause();
+    }
+  }, [isPlaying, currentSong]);
+
+  //* end of track: honour repeat-one, otherwise advance
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const handleEnded = () => {
+      const { repeat, playNext } = useAudioPlayerStore.getState();
+      if (repeat === "one") {
+        audio.currentTime = 0;
+        audio.play().catch(() => {});
+      } else {
+        playNext();
+      }
+    };
+    audio.addEventListener("ended", handleEnded);
+    return () => audio.removeEventListener("ended", handleEnded);
+  }, []);
+
+  return <audio ref={audioRef} preload="metadata" />;
 };
 
 export default AudioPlayer;

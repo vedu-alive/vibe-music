@@ -9,12 +9,14 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { axiosInstance } from "@/lib/axios";
+import { axiosInstance, getErrorMessage } from "@/lib/axios";
+import { useMusicStore } from "@/store/useMusicStore";
 import { Plus, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 
 const AddAlbumDialog = () => {
+  const refreshAdminData = useMusicStore((s) => s.refreshAdminData);
   const [albumDialogOpen, setAlbumDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -35,24 +37,23 @@ const AddAlbumDialog = () => {
   };
 
   const handleSubmit = async () => {
+    if (!imageFile) {
+      toast.error("Please upload an image");
+      return;
+    }
     setIsLoading(true);
 
     try {
-      if (!imageFile) {
-        return toast.error("Please upload an image");
-      }
 
       const formData = new FormData();
-      formData.append("title", newAlbum.title);
-      formData.append("artist", newAlbum.artist);
-      formData.append("releaseYear", newAlbum.releaseYear.toString());
+      formData.append("title", newAlbum.title.trim());
+      formData.append("artist", newAlbum.artist.trim());
+      if (Number.isFinite(newAlbum.releaseYear)) {
+        formData.append("releaseYear", newAlbum.releaseYear.toString());
+      }
       formData.append("imageFile", imageFile);
 
-      await axiosInstance.post("/admin/albums", formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      });
+      await axiosInstance.post("/admin/albums", formData);
 
       setNewAlbum({
         title: "",
@@ -62,8 +63,9 @@ const AddAlbumDialog = () => {
       setImageFile(null);
       setAlbumDialogOpen(false);
       toast.success("Album created successfully");
-    } catch (error: any) {
-      toast.error("Failed to create album: " + error.message);
+      refreshAdminData();
+    } catch (error) {
+      toast.error("Failed to create album: " + getErrorMessage(error));
     } finally {
       setIsLoading(false);
     }
@@ -72,12 +74,12 @@ const AddAlbumDialog = () => {
   return (
     <Dialog open={albumDialogOpen} onOpenChange={setAlbumDialogOpen}>
       <DialogTrigger asChild>
-        <Button className="bg-violet-500 hover:bg-violet-600 text-white">
+        <Button className="btn-brand rounded-full px-5">
           <Plus className="mr-2 h-4 w-4" />
           Add Album
         </Button>
       </DialogTrigger>
-      <DialogContent className="bg-zinc-900 border-zinc-700">
+      <DialogContent className="rounded-2xl border-white/10 bg-ink-900/95 backdrop-blur-2xl">
         <DialogHeader>
           <DialogTitle>Add New Album</DialogTitle>
           <DialogDescription>
@@ -93,14 +95,14 @@ const AddAlbumDialog = () => {
             className="hidden"
           />
           <div
-            className="flex items-center justify-center p-6 border-2 border-dashed border-zinc-700 rounded-lg cursor-pointer"
+            className="flex items-center justify-center p-6 border-2 border-dashed border-white/10 rounded-xl cursor-pointer transition-colors hover:border-saffron-400/50 hover:bg-saffron-400/[0.03]"
             onClick={() => fileInputRef.current?.click()}
           >
             <div className="text-center">
-              <div className="p-3 bg-zinc-800 rounded-full inline-block mb-2">
-                <Upload className="h-6 w-6 text-zinc-400" />
+              <div className="p-3 bg-white/[0.06] rounded-full inline-block mb-2">
+                <Upload className="h-6 w-6 text-stone-400" />
               </div>
-              <div className="text-sm text-zinc-400 mb-2">
+              <div className="text-sm text-stone-400 mb-2">
                 {imageFile ? imageFile.name : "Upload album artwork"}
               </div>
               <Button variant="outline" size="sm" className="text-xs">
@@ -115,7 +117,7 @@ const AddAlbumDialog = () => {
               onChange={(e) =>
                 setNewAlbum({ ...newAlbum, title: e.target.value })
               }
-              className="bg-zinc-800 border-zinc-700"
+              className="border-white/10 bg-white/[0.04]"
               placeholder="Enter album title"
             />
           </div>
@@ -126,7 +128,7 @@ const AddAlbumDialog = () => {
               onChange={(e) =>
                 setNewAlbum({ ...newAlbum, artist: e.target.value })
               }
-              className="bg-zinc-800 border-zinc-700"
+              className="border-white/10 bg-white/[0.04]"
               placeholder="Enter artist name"
             />
           </div>
@@ -134,14 +136,14 @@ const AddAlbumDialog = () => {
             <label className="text-sm font-medium">Release Year</label>
             <Input
               type="number"
-              value={newAlbum.releaseYear}
+              value={Number.isFinite(newAlbum.releaseYear) ? newAlbum.releaseYear : ""}
               onChange={(e) =>
                 setNewAlbum({
                   ...newAlbum,
                   releaseYear: parseInt(e.target.value),
                 })
               }
-              className="bg-zinc-800 border-zinc-700"
+              className="border-white/10 bg-white/[0.04]"
               placeholder="Enter release year"
               min={1900}
               max={new Date().getFullYear()}
@@ -158,7 +160,7 @@ const AddAlbumDialog = () => {
           </Button>
           <Button
             onClick={handleSubmit}
-            className="bg-violet-500 hover:bg-violet-600"
+            className="btn-brand rounded-full px-5"
             disabled={
               isLoading || !imageFile || !newAlbum.title || !newAlbum.artist
             }

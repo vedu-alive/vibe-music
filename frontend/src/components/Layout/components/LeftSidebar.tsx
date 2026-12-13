@@ -1,90 +1,102 @@
+import { Logo, Wordmark } from "@/assets/Logo";
+import CoverArt from "@/components/CoverArt";
+import Equalizer from "@/components/Equalizer";
 import PlaylistSkeleton from "@/components/Skeletons/PlaylistSkeleton";
-import { buttonVariants } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { useAudioPlayerStore } from "@/store/useAudioPlayerStore";
 import { useMusicStore } from "@/store/useMusicStore.ts";
-import { Album } from "@/types";
 import { SignedIn } from "@clerk/clerk-react";
-import { ScrollArea } from "@radix-ui/react-scroll-area";
-import { HomeIcon, Library, MessageCircle } from "lucide-react";
+import { Compass, Home, Library, MessageCircle } from "lucide-react";
 import { useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
+
+const NAV = [
+  { to: "/", label: "Home", icon: Home, end: true },
+  { to: "/browse", label: "Browse", icon: Compass, end: false },
+];
+
+const navClass = ({ isActive }: { isActive: boolean }) =>
+  cn("nav-item justify-center md:justify-start", isActive && "nav-item-active");
 
 const LeftSidebar = () => {
   const { albums, fetchAlbums, isLoading } = useMusicStore();
+  const currentAlbumId = useAudioPlayerStore((s) => s.currentSong?.albumId);
+  const isPlaying = useAudioPlayerStore((s) => s.isPlaying);
+
   useEffect(() => {
     fetchAlbums();
   }, [fetchAlbums]);
-  
+
   return (
-    <div className="h-full flex flex-col gap-2">
-      {/* Nav menu */}
-      <div className="rounded-lg bg-zinc-900 p-4">
-        <div className="space-y-2">
-          <Link
-            to="/"
-            className={cn(
-              buttonVariants({
-                variant: "ghost",
-                className: "w-full justify-start text-white hover:bg-zinc-800",
-              })
-            )}
-          >
-            <HomeIcon className="mr-2 size-5" />
-            <span className="hidden md:inline">Home</span>
-          </Link>
+    <aside className="flex h-full flex-col gap-2">
+      <div className="glass rounded-2xl p-3">
+        <Link to="/" className="mb-3 flex items-center justify-center gap-2.5 px-2 pt-1 lg:justify-start">
+          <Logo animated={isPlaying} className="size-9" />
+          <Wordmark className="hidden lg:flex" />
+        </Link>
+        <nav className="space-y-1" aria-label="Main">
+          {NAV.map(({ to, label, icon: Icon, end }) => (
+            <NavLink key={to} to={to} end={end} className={navClass}>
+              <Icon className="size-[1.15rem] shrink-0" />
+              <span className="hidden md:inline">{label}</span>
+            </NavLink>
+          ))}
           <SignedIn>
-            <Link
-              to="/chat"
-              className={cn(
-                buttonVariants({
-                  variant: "ghost",
-                  className:
-                    "w-full justify-start text-white hover:bg-zinc-800",
-                })
-              )}
-            >
-              <MessageCircle className="mr-2 size-5" />
+            <NavLink to="/chat" className={navClass}>
+              <MessageCircle className="size-[1.15rem] shrink-0" />
               <span className="hidden md:inline">Messages</span>
-            </Link>
+            </NavLink>
           </SignedIn>
-        </div>
+        </nav>
       </div>
-      {/* liberary section */}
-      <div className="flex-1 rounded-lg bg-zinc-900 p-4">
-        <div className="flex items-center justify-center mb-4">
-          <div className="flex items-center text-white px-2">
-            <Library className="size-5 mr-2" />
-            <span className="hidden md:inline">Playlist</span>
-          </div>
+
+      <div className="glass flex min-h-0 flex-1 flex-col rounded-2xl p-3">
+        <div className="mb-2 flex items-center justify-center gap-2 px-2 py-1.5 text-stone-300 md:justify-start">
+          <Library className="size-[1.15rem]" />
+          <span className="hidden text-sm font-semibold md:inline">Your Library</span>
         </div>
-        <ScrollArea className="h-[calc(100vh-300px)]">
-          <div className="space-y-2">
+        <ScrollArea className="flex-1">
+          <div className="space-y-1">
             {isLoading ? (
               <PlaylistSkeleton />
+            ) : albums.length === 0 ? (
+              <p className="hidden px-2 text-sm text-stone-500 md:block">No albums yet</p>
             ) : (
-              albums.map((album: Album) => (
-                <Link
-                  key={album._id}
-                  to={`/albums/${album._id}`}
-                  className="p-2 hover:bg-zinc-800 rounded-md flex items-center gap-3 group cursor-pointer"
-                >
-                  <img
-                    src={album.imageUrl}
-                    alt={album.title}
-                    className="size-12 rounded-md flex shrink-0 object-cover"
-                  />
-                  <div className="flex-1 min-w-0 hidden md:block ">
-                    <p className="font-medium truncate">{album.title}</p>
-                    <p className="text-sm text-zinc-400 truncate"> Album › {
-                    album.artist}</p>
-                  </div>
-                </Link>
-              ))
+              albums.map((album) => {
+                const playingHere = isPlaying && currentAlbumId === album._id;
+                return (
+                  <NavLink
+                    key={album._id}
+                    to={`/albums/${album._id}`}
+                    className={({ isActive }) =>
+                      cn(
+                        "group flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-white/[0.05]",
+                        isActive && "bg-white/[0.07]"
+                      )
+                    }
+                  >
+                    <CoverArt
+                      src={album.imageUrl}
+                      alt={album.title}
+                      className="size-12 shrink-0 rounded-lg shadow-lg shadow-black/40"
+                      imgClassName="transition-transform duration-500 group-hover:scale-110"
+                    />
+                    <div className="hidden min-w-0 flex-1 md:block">
+                      <p className={cn("truncate text-sm font-semibold", playingHere ? "text-saffron-300" : "text-white")}>
+                        {album.title}
+                      </p>
+                      <p className="truncate text-xs text-stone-400">Album · {album.artist}</p>
+                    </div>
+                    {playingHere && <Equalizer className="hidden md:inline-flex" />}
+                  </NavLink>
+                );
+              })
             )}
           </div>
         </ScrollArea>
       </div>
-    </div>
+    </aside>
   );
 };
 

@@ -1,81 +1,93 @@
 import Topbar from "@/components/Topbar";
-import { useChatStore } from "@/store/useChatStore"
+import { useChatStore } from "@/store/useChatStore";
 import { useUser } from "@clerk/clerk-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import UsersList from "./components/UsersList";
 import EmptyState from "./components/EmptyState";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Avatar, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import MessageInput from "./components/MessageInput";
 import { formatChatTime } from "@/utils";
 import ChatHeader from "./components/ChatHeader";
 import MessageSkeleton from "@/components/Skeletons/MessageSkeleton";
-
-
-
+import { cn } from "@/lib/utils";
 
 const Chat = () => {
   const { messages, selectedUser, messageLoading, fetchUsers, fetchMessages } = useChatStore();
   const { user } = useUser();
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  //* keep the newest message in view
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ block: "end" });
+  }, [messages, messageLoading]);
 
   useEffect(() => {
-    if (user) {
-      fetchUsers();
-    }
+    if (user) fetchUsers();
   }, [user, fetchUsers]);
 
   useEffect(() => {
-    if(selectedUser) {
-      fetchMessages(selectedUser.clerkId);
-    }
-  },[selectedUser, fetchMessages]);
+    if (selectedUser) fetchMessages(selectedUser.clerkId);
+  }, [selectedUser, fetchMessages]);
 
   return (
-    <main className="h-full rounded-lg bg-gradient-to-b from-zinc-800 to-zinc-900 overflow-hidden">
-      <Topbar />
-      <div className="grid lg:grid-cols-[300px_1fr] grid-cols-[80px_1fr] h-[calc(100vh-180px)]">
+    <main className="flex h-full flex-col">
+      <Topbar title="Messages" />
+      <div className="grid min-h-0 flex-1 grid-cols-[76px_1fr] lg:grid-cols-[280px_1fr]">
         <UsersList />
-        <div className="flex flex-col h-full">
+        <div className="flex min-h-0 flex-col">
           {selectedUser ? (
             <>
               <ChatHeader />
-              <ScrollArea className="h-[calc(100vh-340px)]">
-                <div className="p-4 space-y-4">
+              <ScrollArea className="min-h-0 flex-1">
+                <div className="space-y-3 px-5 py-6">
                   {messageLoading ? (
                     <MessageSkeleton />
                   ) : (
-                    messages.map((message) => (
-                      <div
-                        key={message._id}
-                        className={`flex items-start gap-3 ${
-                          message.senderId === user?.id
-                            ? "flex-row-reverse"
-                            : ""
-                        }`}
-                      >
-                        <Avatar className="size-8">
-                          <AvatarImage
-                            src={
-                              message.senderId === user?.id
-                                ? user.imageUrl
-                                : selectedUser.imageUrl
-                            }
-                          />
-                        </Avatar>
-
+                    messages.map((message) => {
+                      const mine = message.senderId === user?.id;
+                      return (
                         <div
-                          className={`rounded-lg p-3 max-w-[70%]
-													${message.senderId === user?.id ? "bg-blue-500" : "bg-zinc-800"}
-												`}
+                          key={message._id}
+                          className={cn("flex animate-fade-up items-end gap-2.5", mine && "flex-row-reverse")}
                         >
-                          <p className="text-sm">{message.content}</p>
-                          <span className="text-xs text-zinc-300 mt-1 block">
-                            {formatChatTime(message.createdAt)}
-                          </span>
+                          <Avatar className="size-7 ring-1 ring-white/10">
+                            <AvatarImage src={mine ? user?.imageUrl : selectedUser.imageUrl} />
+                            <AvatarFallback className="bg-ink-700 text-xs">
+                              {(mine ? user?.firstName : selectedUser.fullName)?.[0] ?? "?"}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div
+                            className={cn(
+                              "max-w-[72%] rounded-2xl px-4 py-2.5 shadow-sm",
+                              mine
+                                ? "rounded-br-md bg-gradient-to-br from-saffron-400 via-orange-500 to-rose-500 text-ink-950"
+                                : "rounded-bl-md border border-white/[0.06] bg-white/[0.06] text-stone-100"
+                            )}
+                          >
+                            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.content}</p>
+                            <span
+                              className={cn(
+                                "mt-1 block text-right text-[10px] font-medium",
+                                mine ? "text-ink-950/60" : "text-stone-500"
+                              )}
+                            >
+                              {formatChatTime(message.createdAt)}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
+                  {!messageLoading && messages.length === 0 && (
+                    <div className="py-16 text-center">
+                      <p className="text-3xl" aria-hidden>👋</p>
+                      <p className="mt-3 text-sm text-stone-400">
+                        No messages yet. Say hi to <span className="text-white">{selectedUser.fullName}</span>!
+                      </p>
+                    </div>
+                  )}
+                  <div ref={bottomRef} />
                 </div>
               </ScrollArea>
               <MessageInput />
@@ -87,6 +99,6 @@ const Chat = () => {
       </div>
     </main>
   );
-}
+};
 
-export default Chat
+export default Chat;

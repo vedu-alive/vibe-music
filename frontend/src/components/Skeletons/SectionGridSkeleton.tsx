@@ -1,17 +1,12 @@
-const SectionGridSkeleton = () => {
-  return (
-    <div className="mb-8">
-      <div className="h-8 w-48 bg-zinc-800 rounded mb-4 animate-pulse" />
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="bg-zinc-800/40 p-4 rounded-md animate-pulse">
-            <div className="aspect-square rounded-md bg-zinc-700 mb-4" />
-            <div className="h-4 bg-zinc-700 rounded w-3/4 mb-2" />
-            <div className="h-4 bg-zinc-700 rounded w-1/2" />
-          </div>
-        ))}
+const SectionGridSkeleton = () => (
+  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+    {Array.from({ length: 5 }).map((_, i) => (
+      <div key={i} className="p-3">
+        <div className="skeleton mb-3 aspect-square w-full rounded-xl" />
+        <div className="skeleton mb-2 h-3.5 w-3/4" />
+        <div className="skeleton h-3 w-1/2" />
       </div>
-    </div>
-  );
-};
+    ))}
+  </div>
+);
 export default SectionGridSkeleton;

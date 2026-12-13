@@ -1,54 +1,68 @@
+import CoverArt from "@/components/CoverArt";
+import Equalizer from "@/components/Equalizer";
+import { cn } from "@/lib/utils";
 import { useAudioPlayerStore } from "@/store/useAudioPlayerStore";
 import { useMusicStore } from "@/store/useMusicStore";
 import { formatDuration } from "@/utils";
-import { Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
+
+const formatDate = (iso?: string) =>
+  iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
 
 const AlbumSongsTable = () => {
   const { currentAlbum } = useMusicStore();
-  const { playAlbum, isPlaying, currentSong } = useAudioPlayerStore();
+  const { playAlbum, togglePlay, isPlaying, currentSong } = useAudioPlayerStore();
 
-  const handlePlaySong = (index: number) => {
-    if (!currentAlbum) return;
-    playAlbum(currentAlbum?.songs, index);
-  };
+  if (!currentAlbum) return null;
+  if (currentAlbum.songs.length === 0) {
+    return <p className="px-4 py-6 text-sm text-stone-400">This album has no songs yet.</p>;
+  }
+
   return (
     <>
-      {currentAlbum?.songs.map((song, index) => {
+      {currentAlbum.songs.map((song, index) => {
         const isCurrentSong = currentSong?._id === song._id;
+        const handleClick = () => (isCurrentSong ? togglePlay() : playAlbum(currentAlbum.songs, index));
         return (
           <div
             key={song._id}
-            onClick={() => handlePlaySong(index)}
-            className={`grid grid-cols-[16px_4fr_2fr_1fr] gap-4 px-4 py-2 text-sm 
-                      text-zinc-400 hover:bg-white/5 rounded-md group cursor-pointer
-                      `}
+            role="button"
+            tabIndex={0}
+            onClick={handleClick}
+            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), handleClick())}
+            aria-label={`${isCurrentSong && isPlaying ? "Pause" : "Play"} ${song.title}`}
+            className={cn(
+              "group grid cursor-pointer grid-cols-[2rem_minmax(0,1fr)_4rem] md:grid-cols-[2rem_minmax(0,4fr)_minmax(0,2fr)_4rem] items-center gap-4 rounded-xl px-4 py-2 text-sm text-stone-400 transition-colors hover:bg-white/[0.06]",
+              isCurrentSong && "bg-white/[0.05]"
+            )}
           >
             <div className="flex items-center justify-center">
               {isCurrentSong && isPlaying ? (
-                <div className=" size-4 text-blue-400">♫</div>
+                <>
+                  <Equalizer className="group-hover:hidden" />
+                  <Pause className="hidden size-4 fill-current text-white group-hover:block" />
+                </>
               ) : (
-                <span className="group-hover:hidden">{index + 1}</span>
-              )}
-
-              {!isCurrentSong && (
-                <Play className="h-4 w-4 hidden group-hover:block" />
+                <>
+                  <span className={cn("tabular-nums group-hover:hidden", isCurrentSong && "text-saffron-300")}>
+                    {index + 1}
+                  </span>
+                  <Play className="hidden size-4 fill-current text-white group-hover:block" />
+                </>
               )}
             </div>
 
-            <div className="flex items-center gap-3">
-              <img src={song.imageUrl} alt={song.title} className="size-10" />
-
-              <div>
-                <div className={`font-medium text-white`}>{song.title}</div>
-                <div>{song.artist}</div>
+            <div className="flex min-w-0 items-center gap-3">
+              <CoverArt src={song.imageUrl} alt={song.title} className="size-11 shrink-0 rounded-lg" />
+              <div className="min-w-0">
+                <div className={cn("truncate font-semibold", isCurrentSong ? "text-saffron-300" : "text-white")}>
+                  {song.title}
+                </div>
+                <div className="truncate text-xs">{song.artist}</div>
               </div>
             </div>
-            <div className="flex items-center">
-              {song.createdAt.split("T")[0]}
-            </div>
-            <div className="flex items-center">
-              {formatDuration(song.duration)}
-            </div>
+            <div className="hidden md:block">{formatDate(song.createdAt)}</div>
+            <div className="text-right tabular-nums">{formatDuration(song.duration)}</div>
           </div>
         );
       })}

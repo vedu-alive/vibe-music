@@ -1,25 +1,28 @@
 import { clerkClient } from "@clerk/express";
 
-export const protectedRoutes = async (req, res, next) => {
-  console.log(req, "request");
-  const { userId } = req.auth;
-  if (!userId) {
+export const protectedRoutes = (req, res, next) => {
+  if (!req.auth?.userId) {
     return res.status(401).json({ message: "Unauthorized" });
   }
   next();
 };
 
+export const isAdminUser = async (userId) => {
+  if (!userId || !process.env.ADMIN_EMAIL) return false;
+  const currentUser = await clerkClient.users.getUser(userId);
+  return (
+    currentUser.primaryEmailAddress?.emailAddress?.toLowerCase() ===
+    process.env.ADMIN_EMAIL.toLowerCase()
+  );
+};
+
 export const requireAdmin = async (req, res, next) => {
   try {
-    const currentUser = await clerkClient.users.getUser(req.auth.userId);
-    const isAdmin = (process.env.ADMIN_EMAIL =
-      currentUser.primaryEmailAddress.emailAddress);
-    if (!isAdmin) {
+    if (!(await isAdminUser(req.auth.userId))) {
       return res.status(403).json({ message: "Forbidden" });
     }
     next();
   } catch (error) {
-    console.error(error);
     next(error);
   }
 };

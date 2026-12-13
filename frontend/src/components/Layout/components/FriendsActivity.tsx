@@ -1,83 +1,84 @@
 import UsersListSkeleton from "@/components/Skeletons/UserListSkeleton";
-
+import SignInOAuthButton from "@/components/SignInOAuthButton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useChatStore } from "@/store/useChatStore";
 import { User } from "@/types";
 import { useUser } from "@clerk/clerk-react";
-import { HeadphonesIcon, Users } from "lucide-react";
+import { Headphones, Users } from "lucide-react";
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import MapUserWithActivity from "./MapUserWithActivity";
 
 const LoginPrompt = () => (
-  <div className="h-full flex flex-col items-center justify-center p-6 text-center space-y-4">
+  <div className="flex h-full flex-col items-center justify-center space-y-5 p-6 text-center">
     <div className="relative">
-      <div
-        className="absolute -inset-1 bg-gradient-to-r from-blue-500 to-sky-500 rounded-full blur-lg
-       opacity-75 animate-pulse"
-        aria-hidden="true"
-      />
-      <div className="relative bg-zinc-900 rounded-full p-4">
-        <HeadphonesIcon className="size-8 text-blue-500" />
+      <div className="absolute -inset-2 animate-pulse rounded-full bg-brand opacity-50 blur-xl" aria-hidden />
+      <div className="relative rounded-full border border-white/10 bg-ink-900 p-4">
+        <Headphones className="size-7 text-saffron-300" />
       </div>
     </div>
-
-    <div className="space-y-2 max-w-[250px]">
-      <h3 className="text-lg font-semibold text-white">
-        See What Friends Are Playing
-      </h3>
-      <p className="text-sm text-zinc-400">
-        Login to discover what music your friends are enjoying right now
-      </p>
+    <div className="max-w-[230px] space-y-2">
+      <h3 className="heading-display text-lg font-semibold text-white">See what friends are playing</h3>
+      <p className="text-sm text-stone-400">Sign in to discover what your friends are enjoying right now.</p>
     </div>
+    <SignInOAuthButton />
   </div>
 );
 
 const FriendsActivity = () => {
-  const {
-    fetchUsers,
-    isLoading,
-    users,
-    setSelectedUser,
-  } = useChatStore();
+  const { fetchUsers, isLoading, users, setSelectedUser, onlineUsers } = useChatStore();
   const { user } = useUser();
-
-  const pathName = window.location.pathname;
+  const { pathname } = useLocation();
   const navigate = useNavigate();
 
-  const selectUser = (user:User) => {
-    setSelectedUser(user);
-    if(pathName !== '/chat') {
-      navigate('/chat');
-    }
-  }
+  const selectUser = (u: User) => {
+    setSelectedUser(u);
+    if (pathname !== "/chat") navigate("/chat");
+  };
 
   useEffect(() => {
     if (user) fetchUsers();
   }, [fetchUsers, user]);
 
-  if (isLoading) {
-    return <UsersListSkeleton />;
-  }
+  //* online friends first
+  const sorted = [...users].sort(
+    (a, b) => Number(onlineUsers.has(b.clerkId)) - Number(onlineUsers.has(a.clerkId))
+  );
+  const onlineCount = users.filter((u) => onlineUsers.has(u.clerkId)).length;
 
   return (
-    <div className="h-full bg-zinc-900 rounded-lg flex flex-col">
-      <div className="p-4 flex justify-between items-center border-b border-zinc-800">
-        <div className="flex items-center gap-2">
-          {" "}
-          <Users className="size-5 shrink-0" />
-          <h2 className="font-semibold">What they're listening to</h2>
+    <aside className="glass flex h-full flex-col overflow-hidden rounded-2xl">
+      <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-4">
+        <div className="flex items-center gap-2.5">
+          <Users className="size-[1.15rem] shrink-0 text-stone-300" />
+          <h2 className="text-sm font-semibold text-white">Friend activity</h2>
         </div>
+        {user && users.length > 0 && (
+          <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+            {onlineCount} online
+          </span>
+        )}
       </div>
-      {!user && <LoginPrompt />}
-      <ScrollArea className="flex-1">
-        <div className="p-4 space-y-4">
-          {users.map((user) => {
-            return <MapUserWithActivity selectUser={selectUser} user={user} />;
-          })}
+      {!user ? (
+        <LoginPrompt />
+      ) : isLoading ? (
+        <div className="p-2">
+          <UsersListSkeleton />
         </div>
-      </ScrollArea>
-    </div>
+      ) : users.length === 0 ? (
+        <p className="p-6 text-center text-sm text-stone-400">
+          No one else is here yet. Invite a friend to listen together!
+        </p>
+      ) : (
+        <ScrollArea className="flex-1">
+          <div className="space-y-1 p-2">
+            {sorted.map((u) => (
+              <MapUserWithActivity key={u._id} selectUser={selectUser} user={u} />
+            ))}
+          </div>
+        </ScrollArea>
+      )}
+    </aside>
   );
 };
 

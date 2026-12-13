@@ -1,34 +1,27 @@
-import { Card, CardContent } from "@/components/ui/card";
-
 type StatsCardProps = {
   icon: React.ElementType;
   label: string;
   value: string;
-  bgColor: string;
-  iconColor: string;
+  gradient: string;
 };
 
-const StatsCard = ({
-  bgColor,
-  icon: Icon,
-  iconColor,
-  label,
-  value,
-}: StatsCardProps) => {
+const StatsCard = ({ icon: Icon, label, value, gradient }: StatsCardProps) => {
   return (
-    <Card className="bg-zinc-800/50 border-zinc-700/50 hover:bg-zinc-800/80 transition-colors">
-      <CardContent className="p-6">
-        <div className="flex items-center gap-4">
-          <div className={`p-3 rounded-lg ${bgColor}`}>
-            <Icon className={`size-6 ${iconColor}`} />
-          </div>
-          <div>
-            <p className="text-sm text-zinc-400">{label}</p>
-            <p className="text-2xl font-bold">{value}</p>
-          </div>
+    <div className="group relative overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.035] p-5 backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white/[0.12]">
+      <div
+        className={`absolute -right-8 -top-8 size-28 rounded-full bg-gradient-to-br ${gradient} opacity-20 blur-2xl transition-opacity group-hover:opacity-35`}
+        aria-hidden
+      />
+      <div className="relative flex items-center gap-4">
+        <div className={`flex size-12 items-center justify-center rounded-xl bg-gradient-to-br ${gradient} shadow-lg`}>
+          <Icon className="size-6 text-white" />
         </div>
-      </CardContent>
-    </Card>
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wider text-stone-400">{label}</p>
+          <p className="heading-display mt-0.5 text-3xl font-semibold text-white">{value}</p>
+        </div>
+      </div>
+    </div>
   );
 };
 export default StatsCard;

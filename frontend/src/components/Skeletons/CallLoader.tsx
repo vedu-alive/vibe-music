@@ -1,10 +1,9 @@
-import { Loader } from 'lucide-react';
-const CallLoader = () => {
-    return (
-      <div className='flex items-center justify-center h-32 w-full'>
-        <Loader className="size-6 text-cyan-500 animate-spin" />
-      </div>
-    );
-}
+import { Loader2 } from "lucide-react";
 
-export default CallLoader
+const CallLoader = () => (
+  <div className="flex h-32 w-full items-center justify-center">
+    <Loader2 className="size-6 animate-spin text-saffron-400" />
+  </div>
+);
+
+export default CallLoader;

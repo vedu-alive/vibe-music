@@ -1,12 +1,13 @@
-import { axiosInstance } from "@/lib/axios";
+import { axiosInstance, getErrorMessage } from "@/lib/axios";
 import { Album, Song, Stats } from "@/types";
 import { create } from "zustand";
-import  toast  from "react-hot-toast";
+import toast from "react-hot-toast";
 
 interface MusicStoreInterface {
-  //* datas
+  //* data
   albums: Album[];
   songs: Song[];
+  catalogue: Song[];
   currentAlbum: Album | null;
   madeForYouSongs: Song[];
   featuredSongs: Song[];
@@ -20,13 +21,16 @@ interface MusicStoreInterface {
   isTrendingLoading: boolean;
   isStatsLoading: boolean;
   isSongsLoading: boolean;
+  isCatalogueLoading: boolean;
   //* errors
   error: string | null;
-  featuredError: null | string;
-  madeForYouError: null | string;
-  trendingError: null | string;
-  statsError: null | string;
-  songsError: null | string;
+  albumError: string | null;
+  featuredError: string | null;
+  madeForYouError: string | null;
+  trendingError: string | null;
+  statsError: string | null;
+  songsError: string | null;
+  catalogueError: string | null;
   //* actions
   fetchAlbums: () => Promise<void>;
   fetchAlbumById: (albumId: string) => Promise<void>;
@@ -35,13 +39,16 @@ interface MusicStoreInterface {
   fetchTrendingSongs: () => Promise<void>;
   fetchStats: () => Promise<void>;
   fetchSongs: () => Promise<void>;
+  fetchCatalogue: () => Promise<void>;
+  refreshAdminData: () => Promise<void>;
   deleteSong: (songId: string) => Promise<void>;
   deleteAlbum: (albumId: string) => Promise<void>;
 }
 
-export const useMusicStore = create<MusicStoreInterface>((set) => ({
+export const useMusicStore = create<MusicStoreInterface>((set, get) => ({
   albums: [],
   songs: [],
+  catalogue: [],
   featuredSongs: [],
   madeForYouSongs: [],
   trendingSongs: [],
@@ -55,40 +62,38 @@ export const useMusicStore = create<MusicStoreInterface>((set) => ({
   isSongsLoading: false,
   isStatsLoading: false,
   isAlbumLoading: false,
+  isCatalogueLoading: false,
+  isFeaturedLoading: false,
+  isMadeForYouLoading: false,
+  isTrendingLoading: false,
   error: null,
+  albumError: null,
   currentAlbum: null,
   featuredError: null,
   madeForYouError: null,
   statsError: null,
   songsError: null,
   trendingError: null,
-  isFeaturedLoading: false,
-  isMadeForYouLoading: false,
-  isTrendingLoading: false,
+  catalogueError: null,
+
   fetchAlbums: async () => {
-    set({
-      isLoading: true,
-      error: null,
-    });
-    //* fetch data logic
+    set({ isLoading: true, error: null });
     try {
       const response = await axiosInstance.get("/albums");
       set({ albums: response.data });
-    } catch (error: any) {
-      set({ error: error?.response?.data?.message });
+    } catch (error) {
+      set({ error: getErrorMessage(error) });
+    } finally {
+      set({ isLoading: false });
     }
-    set({ isLoading: false });
   },
   fetchAlbumById: async (albumId: string) => {
-    set({
-      isAlbumLoading: true,
-      error: null,
-    });
+    set({ isAlbumLoading: true, albumError: null });
     try {
       const response = await axiosInstance.get(`/albums/${albumId}`);
       set({ currentAlbum: response.data });
-    } catch (error: any) {
-      set({ error: error.response.data.message });
+    } catch (error) {
+      set({ currentAlbum: null, albumError: getErrorMessage(error) });
     } finally {
       set({ isAlbumLoading: false });
     }
@@ -98,8 +103,8 @@ export const useMusicStore = create<MusicStoreInterface>((set) => ({
     try {
       const res = await axiosInstance.get("/songs/featured");
       set({ featuredSongs: res.data });
-    } catch (error: any) {
-      set({ featuredError: error.response.data.message });
+    } catch (error) {
+      set({ featuredError: getErrorMessage(error) });
     } finally {
       set({ isFeaturedLoading: false });
     }
@@ -109,8 +114,8 @@ export const useMusicStore = create<MusicStoreInterface>((set) => ({
     try {
       const res = await axiosInstance.get("/songs/made-for-you");
       set({ madeForYouSongs: res.data });
-    } catch (error: any) {
-      set({ madeForYouError: error.response.data.message });
+    } catch (error) {
+      set({ madeForYouError: getErrorMessage(error) });
     } finally {
       set({ isMadeForYouLoading: false });
     }
@@ -120,58 +125,68 @@ export const useMusicStore = create<MusicStoreInterface>((set) => ({
     try {
       const res = await axiosInstance.get("/songs/trending");
       set({ trendingSongs: res.data });
-    } catch (error: any) {
-      set({ trendingError: error.response.data.message });
+    } catch (error) {
+      set({ trendingError: getErrorMessage(error) });
     } finally {
       set({ isTrendingLoading: false });
     }
   },
   fetchSongs: async () => {
-    set({songsError: null, isSongsLoading: true});
+    set({ songsError: null, isSongsLoading: true });
     try {
-      const res = await axiosInstance.get('/songs');
+      const res = await axiosInstance.get("/songs");
       set({ songs: res.data });
-      
-    } catch (error:any) {
-      set({ songsError: error.message });
+    } catch (error) {
+      set({ songsError: getErrorMessage(error) });
     } finally {
       set({ isSongsLoading: false });
     }
-   },
+  },
+  fetchCatalogue: async () => {
+    set({ catalogueError: null, isCatalogueLoading: get().catalogue.length === 0 });
+    try {
+      const res = await axiosInstance.get("/songs/all");
+      set({ catalogue: res.data });
+    } catch (error) {
+      set({ catalogueError: getErrorMessage(error) });
+    } finally {
+      set({ isCatalogueLoading: false });
+    }
+  },
   fetchStats: async () => {
     set({ isStatsLoading: true, statsError: null });
     try {
       const res = await axiosInstance.get("/stats");
       set({ stats: res.data });
-    } catch (error:any) {
-      set({ statsError: error.message });
-    }
-    finally {
+    } catch (error) {
+      set({ statsError: getErrorMessage(error) });
+    } finally {
       set({ isStatsLoading: false });
     }
+  },
+  refreshAdminData: async () => {
+    const { fetchAlbums, fetchSongs, fetchStats } = get();
+    await Promise.all([fetchAlbums(), fetchSongs(), fetchStats()]);
   },
   deleteSong: async (songId: string) => {
     try {
       await axiosInstance.delete(`/admin/songs/${songId}`);
-      set((state) => ({
-        songs: state.songs.filter((song) => song._id !== songId),
-      }));
       toast.success("Song deleted successfully");
-    } catch (error: any) {
-      toast.error("error deleting song");
+      //* album song counts and stats change too
+      await get().refreshAdminData();
+    } catch (error) {
+      toast.error(`Error deleting song: ${getErrorMessage(error)}`);
       console.error(error);
     }
   },
   deleteAlbum: async (albumId: string) => {
     try {
       await axiosInstance.delete(`/admin/albums/${albumId}`);
-      set((state) => ({
-        albums: state.albums.filter((album) => album._id !== albumId),
-        songs: state.songs.map(song => song.albumId === state.albums.find(a => a._id === albumId)?._id ? {...song, albumId: null} : song),
-      }));
       toast.success("Album deleted successfully");
-    } catch (error: any) {
-      toast.error("error deleting album");
+      //* the backend also deletes the album's songs
+      await get().refreshAdminData();
+    } catch (error) {
+      toast.error(`Error deleting album: ${getErrorMessage(error)}`);
       console.error(error);
     }
   },
