@@ -57,7 +57,9 @@ const AudioPlayer = () => {
     return () => audio.removeEventListener("ended", handleEnded);
   }, []);
 
-  return <audio ref={audioRef} preload="metadata" />;
+  //* crossOrigin lets the call mix in the song (Web Audio can't read untrusted
+  //* cross-origin media); song hosts (same origin, Cloudinary) send CORS headers
+  return <audio ref={audioRef} preload="metadata" crossOrigin="anonymous" />;
 };
 
 export default AudioPlayer;

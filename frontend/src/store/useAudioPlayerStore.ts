@@ -18,6 +18,7 @@ interface AudioPlayerStore {
   initializeQueue: (songs: Song[]) => void;
   setCurrentSong: (song: Song | null) => void;
   togglePlay: () => void;
+  pause: () => void;
   playNext: () => void;
   playPrev: () => void;
   toggleShuffle: () => void;
@@ -92,6 +93,12 @@ export const useAudioPlayerStore = create<AudioPlayerStore>((set, get) => {
       if (!currentSong) return;
       set({ isPlaying: !isPlaying });
       broadcastActivity(currentSong, !isPlaying);
+    },
+
+    pause: () => {
+      if (!get().isPlaying) return;
+      set({ isPlaying: false });
+      broadcastActivity(get().currentSong, false);
     },
 
     playNext: () => {

@@ -2,11 +2,16 @@ import { create } from "zustand";
 import toast from "react-hot-toast";
 import type { Socket } from "socket.io-client";
 import { useChatStore } from "./useChatStore";
+import { useAudioPlayerStore } from "./useAudioPlayerStore";
+import { createCallAudioMix, startTone, stopTone, type CallAudioMix } from "@/lib/callAudio";
 import type { User } from "@/types";
 
 export type CallStatus = "idle" | "calling" | "ringing" | "connecting" | "in-call";
 
 const RING_TIMEOUT_MS = 30_000;
+//* time allowed between the callee accepting and the media actually connecting
+//* (covers the camera/mic permission prompt and ICE negotiation)
+const CONNECT_TIMEOUT_MS = 45_000;
 
 const buildIceServers = (): RTCIceServer[] => {
   const servers: RTCIceServer[] = [
@@ -54,8 +59,51 @@ let pc: RTCPeerConnection | null = null;
 let pendingOffer: RTCSessionDescriptionInit | null = null;
 let pendingCandidates: RTCIceCandidateInit[] = [];
 let ringTimer: ReturnType<typeof setTimeout> | null = null;
+//* mic + currently playing song, mixed into the single audio track we send
+let audioMix: CallAudioMix | null = null;
+//* ICE candidates can reach us before "call:incoming" (the server looks up the
+//* caller's profile before forwarding the offer), so hold them until it arrives
+let earlyCandidates = new Map<string, RTCIceCandidateInit[]>();
+const MAX_EARLY_CANDIDATES = 50;
+
+//* Opus defaults to a ~32 kbps mono voice profile. The call carries music too,
+//* so ask for stereo at a moderate 64 kbps, with in-band FEC to ride out packet
+//* loss. Each side writes these into its own description, which tells the peer
+//* what it is happy to receive.
+const OPUS_PARAMS: Record<string, string> = {
+  stereo: "1",
+  "sprop-stereo": "1",
+  maxaveragebitrate: "64000",
+  useinbandfec: "1",
+};
+
+const tuneOpus = (sdp = "") => {
+  const match = sdp.match(/a=rtpmap:(\d+) opus\/48000\/2/i);
+  if (!match) return sdp;
+  const pt = match[1];
+  const fmtpRe = new RegExp(`^a=fmtp:${pt} (.*)$`, "m");
+  const fmtp = sdp.match(fmtpRe);
+  const params = new Map<string, string>();
+  fmtp?.[1].split(";").forEach((kv) => {
+    const [k, v = ""] = kv.trim().split("=");
+    if (k) params.set(k, v);
+  });
+  Object.entries(OPUS_PARAMS).forEach(([k, v]) => params.set(k, v));
+  const line = `a=fmtp:${pt} ${Array.from(params, ([k, v]) => `${k}=${v}`).join(";")}`;
+  if (fmtp) return sdp.replace(fmtpRe, line);
+  return sdp.replace(match[0], `${match[0]}\r\n${line}`);
+};
+
+const tuned = (desc: RTCSessionDescriptionInit): RTCSessionDescriptionInit => ({
+  type: desc.type,
+  sdp: tuneOpus(desc.sdp),
+});
 
 const getSocket = () => useChatStore.getState().socket;
+
+//* a call interrupts the music; the user can press play again during the call
+//* and the song is then streamed to the other person
+const pauseMusic = () => useAudioPlayerStore.getState().pause();
 
 const getMedia = () => navigator.mediaDevices.getUserMedia({ video: true, audio: true });
 
@@ -79,6 +127,9 @@ export const useCallStore = create<CallStore>((set, get) => {
   const cleanup = () => {
     if (ringTimer) clearTimeout(ringTimer);
     ringTimer = null;
+    stopTone();
+    audioMix?.dispose();
+    audioMix = null;
     get().localStream?.getTracks().forEach((t) => t.stop());
     if (pc) {
       pc.onicecandidate = null;
@@ -89,17 +140,22 @@ export const useCallStore = create<CallStore>((set, get) => {
     pc = null;
     pendingOffer = null;
     pendingCandidates = [];
+    earlyCandidates = new Map();
     set({ ...initialState });
   };
 
-  const startRingTimer = (onTimeout: () => void) => {
+  const startRingTimer = (onTimeout: () => void, ms = RING_TIMEOUT_MS) => {
     if (ringTimer) clearTimeout(ringTimer);
-    ringTimer = setTimeout(onTimeout, RING_TIMEOUT_MS);
+    ringTimer = setTimeout(onTimeout, ms);
   };
 
   const createPeer = (peerUserId: string, localStream: MediaStream) => {
     const peer = new RTCPeerConnection({ iceServers: buildIceServers() });
-    localStream.getTracks().forEach((track) => peer.addTrack(track, localStream));
+    localStream.getVideoTracks().forEach((track) => peer.addTrack(track, localStream));
+    audioMix?.dispose();
+    audioMix = createCallAudioMix(localStream);
+    if (audioMix) peer.addTrack(audioMix.track, localStream);
+    else localStream.getAudioTracks().forEach((track) => peer.addTrack(track, localStream));
 
     peer.onicecandidate = (event) => {
       if (event.candidate) {
@@ -115,6 +171,7 @@ export const useCallStore = create<CallStore>((set, get) => {
       if (peer !== pc) return;
       if (peer.connectionState === "connected") {
         if (ringTimer) clearTimeout(ringTimer);
+        stopTone();
         set({ status: "in-call" });
       } else if (peer.connectionState === "failed") {
         toast.error("Call connection failed");
@@ -140,13 +197,31 @@ export const useCallStore = create<CallStore>((set, get) => {
       return;
     }
     pendingOffer = call.offer;
-    pendingCandidates = [];
+    pendingCandidates = earlyCandidates.get(call.from) ?? [];
+    earlyCandidates = new Map();
     set({ status: "ringing", peerUserId: call.from, peerName: call.fromName, peerImage: call.fromImage });
+    pauseMusic();
+    startTone("incoming");
     startRingTimer(() => get().status === "ringing" && get().rejectCall());
   };
 
+  const onAccepting = ({ from }: { from: string }) => {
+    if (from !== get().peerUserId || get().status !== "calling") return;
+    //* the callee picked up: stop the "no answer" timer and wait for the answer
+    stopTone();
+    set({ status: "connecting" });
+    startRingTimer(() => {
+      if (get().status === "connecting") {
+        toast.error("Call could not be connected");
+        get().endCall();
+      }
+    }, CONNECT_TIMEOUT_MS);
+  };
+
   const onAnswered = async ({ from, answer }: { from: string; answer: RTCSessionDescriptionInit }) => {
-    if (!pc || from !== get().peerUserId || get().status !== "calling") return;
+    const { status, peerUserId } = get();
+    if (!pc || from !== peerUserId || (status !== "calling" && status !== "connecting")) return;
+    if (pc.remoteDescription) return; //* answer already applied
     try {
       await pc.setRemoteDescription(answer);
       await flushCandidates();
@@ -159,7 +234,14 @@ export const useCallStore = create<CallStore>((set, get) => {
   };
 
   const onIceCandidate = async ({ from, candidate }: { from: string; candidate: RTCIceCandidateInit }) => {
-    if (from !== get().peerUserId) return;
+    if (from !== get().peerUserId) {
+      if (get().status === "idle") {
+        const list = earlyCandidates.get(from) ?? [];
+        if (list.length < MAX_EARLY_CANDIDATES) list.push(candidate);
+        earlyCandidates.set(from, list);
+      }
+      return;
+    }
     if (pc?.remoteDescription) {
       await pc.addIceCandidate(candidate).catch((e) => console.warn("addIceCandidate", e));
     } else {
@@ -191,6 +273,8 @@ export const useCallStore = create<CallStore>((set, get) => {
     startCall: async (user) => {
       if (get().status !== "idle") return;
       set({ status: "calling", peerUserId: user.clerkId, peerName: user.fullName, peerImage: user.imageUrl });
+      pauseMusic();
+      startTone("outgoing");
       try {
         const localStream = await getMedia();
         if (get().status !== "calling") {
@@ -199,7 +283,7 @@ export const useCallStore = create<CallStore>((set, get) => {
         }
         set({ localStream });
         pc = createPeer(user.clerkId, localStream);
-        const offer = await pc.createOffer();
+        const offer = tuned(await pc.createOffer());
         await pc.setLocalDescription(offer);
         getSocket().emit("call:offer", { to: user.clerkId, offer });
         startRingTimer(() => {
@@ -218,19 +302,38 @@ export const useCallStore = create<CallStore>((set, get) => {
     acceptCall: async () => {
       const { status, peerUserId } = get();
       if (status !== "ringing" || !peerUserId || !pendingOffer) return;
-      if (ringTimer) clearTimeout(ringTimer);
+      const offer = pendingOffer;
+      stopTone();
       set({ status: "connecting" });
+      //* tell the caller right away so their ring timer doesn't hang up while we
+      //* wait for camera/mic permission
+      getSocket().emit("call:accepting", { to: peerUserId });
+      startRingTimer(() => {
+        if (get().status === "connecting") {
+          toast.error("Call could not be connected");
+          get().endCall();
+        }
+      }, CONNECT_TIMEOUT_MS);
+      //* the call may be cancelled while we await; bail out instead of answering
+      const stillAccepting = () => get().status === "connecting" && get().peerUserId === peerUserId;
       try {
         const localStream = await getMedia();
+        if (!stillAccepting()) {
+          localStream.getTracks().forEach((t) => t.stop());
+          return;
+        }
         set({ localStream });
-        pc = createPeer(peerUserId, localStream);
-        await pc.setRemoteDescription(pendingOffer);
+        const peer = createPeer(peerUserId, localStream);
+        pc = peer;
+        await peer.setRemoteDescription(offer);
         await flushCandidates();
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
+        const answer = tuned(await peer.createAnswer());
+        await peer.setLocalDescription(answer);
+        if (pc !== peer || !stillAccepting()) return;
         getSocket().emit("call:answer", { to: peerUserId, answer });
         pendingOffer = null;
       } catch (error) {
+        if (!stillAccepting()) return;
         console.error(error);
         toast.error(mediaErrorMessage(error));
         get().rejectCall();
@@ -245,7 +348,8 @@ export const useCallStore = create<CallStore>((set, get) => {
 
     endCall: () => {
       const { peerUserId, status } = get();
-      if (status === "ringing") return get().rejectCall();
+      //* callee hasn't answered yet (still ringing, or accepting) -> decline
+      if (status === "ringing" || (status === "connecting" && pendingOffer)) return get().rejectCall();
       if (peerUserId) getSocket().emit("call:end", { to: peerUserId });
       cleanup();
     },
@@ -264,6 +368,7 @@ export const useCallStore = create<CallStore>((set, get) => {
 
     bindSocket: (socket) => {
       socket.on("call:incoming", onIncoming);
+      socket.on("call:accepting", onAccepting);
       socket.on("call:answered", onAnswered);
       socket.on("call:ice-candidate", onIceCandidate);
       socket.on("call:rejected", onRejected);
@@ -271,6 +376,7 @@ export const useCallStore = create<CallStore>((set, get) => {
       socket.on("call:unavailable", onUnavailable);
       return () => {
         socket.off("call:incoming", onIncoming);
+        socket.off("call:accepting", onAccepting);
         socket.off("call:answered", onAnswered);
         socket.off("call:ice-candidate", onIceCandidate);
         socket.off("call:rejected", onRejected);

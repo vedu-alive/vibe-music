@@ -17,6 +17,7 @@ export const initializeSocket = (server) => {
   //* several tabs open is reachable through io.to(userId)
   const userActivities = new Map(); //* {userId: activity}
   const activeCalls = new Map(); //* {userId: peerUserId}
+  const ringingCalls = new Map(); //* {calleeId: callerId} offered, not yet answered
 
   const isOnline = (userId) => (io.sockets.adapter.rooms.get(userId)?.size ?? 0) > 0;
 
@@ -90,10 +91,12 @@ export const initializeSocket = (server) => {
       if (!isOnline(to)) {
         return socket.emit("call:unavailable", { to, reason: "User is offline" });
       }
-      if (activeCalls.has(to)) {
+      if (activeCalls.has(to) || ringingCalls.has(to)) {
         return socket.emit("call:unavailable", { to, reason: "User is on another call" });
       }
+      ringingCalls.set(to, userId);
       const caller = await User.findOne({ clerkId: userId }).lean().catch(() => null);
+      if (ringingCalls.get(to) !== userId) return; //* cancelled during the lookup
       io.to(to).emit("call:incoming", {
         from: userId,
         fromName: caller?.fullName ?? "Someone",
@@ -102,8 +105,19 @@ export const initializeSocket = (server) => {
       });
     });
 
+    socket.on("call:accepting", ({ to } = {}) => {
+      if (!to || ringingCalls.get(userId) !== to) return;
+      io.to(to).emit("call:accepting", { from: userId });
+      socket.to(userId).emit("call:ended", { from: to }); //* stop other tabs ringing
+    });
+
     socket.on("call:answer", ({ to, answer } = {}) => {
       if (!to || !answer) return;
+      if (ringingCalls.get(userId) !== to) {
+        //* the caller hung up before the answer arrived
+        return socket.emit("call:ended", { from: to });
+      }
+      ringingCalls.delete(userId);
       activeCalls.set(userId, to);
       activeCalls.set(to, userId);
       io.to(to).emit("call:answered", { from: userId, answer });
@@ -118,20 +132,32 @@ export const initializeSocket = (server) => {
 
     socket.on("call:reject", ({ to } = {}) => {
       if (!to) return;
+      if (ringingCalls.get(userId) === to) ringingCalls.delete(userId);
       io.to(to).emit("call:rejected", { from: userId });
       socket.to(userId).emit("call:ended", { from: to });
     });
 
     socket.on("call:end", ({ to } = {}) => {
       if (!to) return;
-      if (activeCalls.get(userId) === to) endCall(userId);
-      else io.to(to).emit("call:ended", { from: userId }); //* cancelled while ringing
+      if (activeCalls.get(userId) === to) return endCall(userId);
+      //* cancelled while ringing
+      if (ringingCalls.get(to) === userId) ringingCalls.delete(to);
+      io.to(to).emit("call:ended", { from: userId });
     });
 
     socket.on("disconnect", () => {
       //* "disconnect" fires after the socket has left its rooms
       if (isOnline(userId)) return;
       endCall(userId);
+      for (const [calleeId, callerId] of ringingCalls) {
+        if (calleeId === userId) {
+          ringingCalls.delete(calleeId);
+          io.to(callerId).emit("call:rejected", { from: userId });
+        } else if (callerId === userId) {
+          ringingCalls.delete(calleeId);
+          io.to(calleeId).emit("call:ended", { from: userId });
+        }
+      }
       userActivities.delete(userId);
       io.emit("user_disconnected", userId);
     });
