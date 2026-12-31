@@ -12,6 +12,7 @@ import Admin from "./pages/admin/Admin";
 import Browse from "./pages/browse/Browse";
 import Error404 from "./pages/Error404/Error404";
 import VideoCallDialog from "./components/Layout/components/VideoCallDialog";
+import MessageNotifications from "./components/MessageNotifications";
 import { useChatStore } from "./store/useChatStore";
 import { useCallStore } from "./store/useCallStore";
 
@@ -40,6 +41,7 @@ function App() {
         </Route>
       </Routes>
       <VideoCallDialog />
+      <MessageNotifications />
       <Toaster />
     </>
   );

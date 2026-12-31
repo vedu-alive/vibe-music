@@ -44,6 +44,19 @@ export const initializeSocket = (server) => {
     if (notifyPeer) io.to(peerId).emit("call:ended", { from: userId });
   };
 
+  //* unread messages per sender, sent on every (re)connect
+  const sendUnreadCounts = async (socket, userId) => {
+    try {
+      const counts = await Message.aggregate([
+        { $match: { receiverId: userId, read: false } },
+        { $group: { _id: "$senderId", count: { $sum: 1 } } },
+      ]);
+      socket.emit("unread_counts", counts.map(({ _id, count }) => [_id, count]));
+    } catch (error) {
+      console.error("unread_counts error", error);
+    }
+  };
+
   io.on("connection", (socket) => {
     const userId = socket.data.userId;
     const firstConnection = !isOnline(userId);
@@ -57,6 +70,7 @@ export const initializeSocket = (server) => {
     //* send the list of online users and their activities to the new socket
     socket.emit("users_online", Array.from(userActivities.keys()));
     socket.emit("activities", Array.from(userActivities.entries()));
+    sendUnreadCounts(socket, userId);
 
     socket.on("update_activity", ({ activity } = {}) => {
       if (typeof activity !== "string") return;
@@ -76,12 +90,25 @@ export const initializeSocket = (server) => {
           content: text,
         });
 
-        io.to(receiverId).emit("new_message", message);
         //* echo to all of the sender's tabs (including this one)
         io.to(userId).emit("message_sent", message);
+
+        //* the sender's profile lets the receiver show who the message is from
+        const sender = await User.findOne({ clerkId: userId }).lean().catch(() => null);
+        io.to(receiverId).emit("new_message", message, sender);
       } catch (error) {
         console.error("message_error", error);
         socket.emit("message_error", error.message);
+      }
+    });
+
+    socket.on("mark_read", async ({ from } = {}) => {
+      if (typeof from !== "string" || !from) return;
+      try {
+        await Message.updateMany({ senderId: from, receiverId: userId, read: false }, { read: true });
+        socket.to(userId).emit("messages_read", { from }); //* clear the badge in other tabs
+      } catch (error) {
+        console.error("mark_read error", error);
       }
     });
 

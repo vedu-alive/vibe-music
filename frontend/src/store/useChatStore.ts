@@ -16,6 +16,9 @@ interface ChatStore {
   userActivities: Map<string, string>;
   messages: Message[];
   selectedUser: User | null;
+  isChatOpen: boolean; //* the chat page is mounted
+  unreadCounts: Map<string, number>; //* {senderId: unread messages}
+  lastUnread: IncomingMessage | null; //* newest message that arrived unseen
   fetchUsers: () => Promise<void>;
   initializeSocket: (userId: string) => void;
   sendMessage: (receiverId: string, content: string) => void;
@@ -23,7 +26,17 @@ interface ChatStore {
   disconnectSocket: () => void;
   fetchMessages: (userId: string) => Promise<void>;
   setSelectedUser: (user: User | null) => void;
+  setChatOpen: (open: boolean) => void;
+  markConversationRead: () => void;
 }
+
+interface IncomingMessage {
+  message: Message;
+  sender: User | null;
+}
+
+export const selectTotalUnread = (s: ChatStore) =>
+  Array.from(s.unreadCounts.values()).reduce((total, count) => total + count, 0);
 
 const CHAT_EVENTS = [
   "users_online",
@@ -33,6 +46,8 @@ const CHAT_EVENTS = [
   "new_message",
   "message_sent",
   "message_error",
+  "unread_counts",
+  "messages_read",
   "activity_updated",
   "connect_error",
 ];
@@ -60,6 +75,13 @@ export const useChatStore = create<ChatStore>((set, get) => {
     set({ messages: [...messages, message] });
   };
 
+  const clearUnread = (senderId: string) => {
+    if (!get().unreadCounts.has(senderId)) return;
+    const unreadCounts = new Map(get().unreadCounts);
+    unreadCounts.delete(senderId);
+    set({ unreadCounts });
+  };
+
   return {
     users: [],
     isLoading: false,
@@ -72,6 +94,9 @@ export const useChatStore = create<ChatStore>((set, get) => {
     userActivities: new Map(),
     messages: [],
     selectedUser: null,
+    isChatOpen: false,
+    unreadCounts: new Map(),
+    lastUnread: null,
     fetchUsers: async () => {
       set({ isLoading: get().users.length === 0, error: null });
       try {
@@ -108,7 +133,27 @@ export const useChatStore = create<ChatStore>((set, get) => {
         set({ onlineUsers, userActivities });
       });
 
-      socket.on("new_message", appendIfInConversation);
+      socket.on("new_message", (message: Message, sender: User | null) => {
+        appendIfInConversation(message);
+        const { senderId } = message;
+        if (senderId === get().currentUserId) return;
+        const unreadCounts = new Map(get().unreadCounts);
+        unreadCounts.set(senderId, (unreadCounts.get(senderId) ?? 0) + 1);
+        set({ unreadCounts });
+        get().markConversationRead();
+        //* still unread, so the user is not looking at this conversation
+        if (get().unreadCounts.has(senderId)) set({ lastUnread: { message, sender } });
+      });
+
+      socket.on("unread_counts", (counts: [string, number][]) => {
+        set({ unreadCounts: new Map(counts) });
+        const { selectedUser, fetchMessages, markConversationRead } = get();
+        //* messages missed while disconnected: load them before marking them read
+        if (selectedUser && get().unreadCounts.has(selectedUser.clerkId)) fetchMessages(selectedUser.clerkId);
+        markConversationRead();
+      });
+
+      socket.on("messages_read", ({ from }: { from: string }) => clearUnread(from));
       socket.on("message_sent", appendIfInConversation);
       socket.on("message_error", (message: string) => toast.error(message));
 
@@ -131,6 +176,8 @@ export const useChatStore = create<ChatStore>((set, get) => {
         userActivities: new Map(),
         messages: [],
         selectedUser: null,
+        unreadCounts: new Map(),
+        lastUnread: null,
       });
     },
     sendMessage: (receiverId, content) => {
@@ -156,6 +203,19 @@ export const useChatStore = create<ChatStore>((set, get) => {
     },
     setSelectedUser: (user) => {
       set({ selectedUser: user });
+      get().markConversationRead();
+    },
+    setChatOpen: (open) => {
+      set({ isChatOpen: open });
+      get().markConversationRead();
+    },
+    //* only counts as read when the conversation is actually on screen
+    markConversationRead: () => {
+      const { selectedUser, isChatOpen, unreadCounts } = get();
+      if (!selectedUser || !isChatOpen || document.hidden) return;
+      if (!unreadCounts.has(selectedUser.clerkId)) return;
+      clearUnread(selectedUser.clerkId);
+      socket.emit("mark_read", { from: selectedUser.clerkId });
     },
   };
 });

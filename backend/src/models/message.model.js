@@ -13,5 +13,11 @@ const messageSchema = new mongoose.Schema({
         type: String,
         required: true,
     },
+    //* messages saved before this field existed have no value and count as read
+    read: {
+        type: Boolean,
+        default: false,
+    },
 }, { timestamps: true });
+messageSchema.index({ receiverId: 1, read: 1 });
 export const Message = mongoose.model("Message", messageSchema);

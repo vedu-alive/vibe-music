@@ -13,7 +13,8 @@ import MessageSkeleton from "@/components/Skeletons/MessageSkeleton";
 import { cn } from "@/lib/utils";
 
 const Chat = () => {
-  const { messages, selectedUser, messageLoading, fetchUsers, fetchMessages } = useChatStore();
+  const { messages, selectedUser, messageLoading, fetchUsers, fetchMessages, setChatOpen, markConversationRead } =
+    useChatStore();
   const { user } = useUser();
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -29,6 +30,16 @@ const Chat = () => {
   useEffect(() => {
     if (selectedUser) fetchMessages(selectedUser.clerkId);
   }, [selectedUser, fetchMessages]);
+
+  //* messages are read once the conversation is on screen in a visible tab
+  useEffect(() => {
+    setChatOpen(true);
+    document.addEventListener("visibilitychange", markConversationRead);
+    return () => {
+      document.removeEventListener("visibilitychange", markConversationRead);
+      setChatOpen(false);
+    };
+  }, [setChatOpen, markConversationRead]);
 
   return (
     <main className="flex h-full flex-col">

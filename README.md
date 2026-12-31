@@ -29,6 +29,8 @@ MongoDB** on the back.
   Socket.IO as they press play.
 - **Real-time chat**: one-to-one messages, saved in MongoDB and delivered instantly to every tab the person has
   open.
+- **Unread messages and notifications**: an unread count on the Messages menu item and on each friend, an in-app pop-up with a
+  chime, and optional browser notifications when the tab is in the background.
 - **Voice and video calls**: peer-to-peer WebRTC calls with ringing, accept / decline, mute, camera off, full screen and hang-up.
   Incoming calls ring on every page, and a 30-second ring timeout ends unanswered calls.
 - **Browse and search**: every song in one place, filtered by title or artist.

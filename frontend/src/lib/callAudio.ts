@@ -72,6 +72,16 @@ export const stopTone = () => {
   currentTone = null;
 };
 
+//* short two-note chime for a new message
+export const playMessageChime = () => {
+  //* browsers block sound until the user has interacted with the page
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  const ac = getContext();
+  const t = ac.currentTime + 0.05;
+  beep(ac, ac.destination, [880], t, 0.12, 0.2);
+  beep(ac, ac.destination, [1174.66], t + 0.13, 0.2, 0.2);
+};
+
 //* ---------- mic + music mix sent to the peer ----------
 const getMusicSource = (ac: AudioContext) => {
   const audio = audioElementRef.current;

@@ -1,11 +1,13 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import UnreadBadge from "@/components/UnreadBadge";
 import UsersListSkeleton from "@/components/Skeletons/UserListSkeleton";
 import { cn } from "@/lib/utils";
 import { useChatStore } from "@/store/useChatStore";
+import EnableNotifications from "./EnableNotifications";
 
 const UsersList = ({ className }: { className?: string }) => {
-  const { users, selectedUser, setSelectedUser, onlineUsers, isLoading } = useChatStore();
+  const { users, selectedUser, setSelectedUser, onlineUsers, unreadCounts, isLoading } = useChatStore();
 
   return (
     <div className={cn("flex min-h-0 flex-col border-white/[0.06] md:border-r", className)}>
@@ -47,6 +49,10 @@ const UsersList = ({ className }: { className?: string }) => {
                       )}
                       aria-label={online ? "Online" : "Offline"}
                     />
+                    <UnreadBadge
+                      count={unreadCounts.get(user.clerkId) ?? 0}
+                      className="absolute -right-1.5 -top-1.5"
+                    />
                   </div>
                   <div className="min-w-0 flex-1 md:hidden lg:block">
                     <p className="truncate text-sm font-semibold text-white">{user.fullName}</p>
@@ -60,6 +66,7 @@ const UsersList = ({ className }: { className?: string }) => {
           )}
         </div>
       </ScrollArea>
+      <EnableNotifications />
     </div>
   );
 };

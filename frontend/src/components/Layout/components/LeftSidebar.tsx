@@ -1,10 +1,12 @@
 import { Logo, Wordmark } from "@/assets/Logo";
 import CoverArt from "@/components/CoverArt";
 import Equalizer from "@/components/Equalizer";
+import UnreadBadge from "@/components/UnreadBadge";
 import PlaylistSkeleton from "@/components/Skeletons/PlaylistSkeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { useAudioPlayerStore } from "@/store/useAudioPlayerStore";
+import { selectTotalUnread, useChatStore } from "@/store/useChatStore";
 import { useMusicStore } from "@/store/useMusicStore.ts";
 import { SignedIn } from "@clerk/clerk-react";
 import { Compass, Home, Library, MessageCircle } from "lucide-react";
@@ -23,6 +25,7 @@ const LeftSidebar = () => {
   const { albums, fetchAlbums, isLoading } = useMusicStore();
   const currentAlbumId = useAudioPlayerStore((s) => s.currentSong?.albumId);
   const isPlaying = useAudioPlayerStore((s) => s.isPlaying);
+  const unread = useChatStore(selectTotalUnread);
 
   useEffect(() => {
     fetchAlbums();
@@ -46,6 +49,7 @@ const LeftSidebar = () => {
             <NavLink to="/chat" className={navClass}>
               <MessageCircle className="size-[1.15rem] shrink-0" />
               <span className="hidden md:inline">Messages</span>
+              <UnreadBadge count={unread} className="ml-auto" />
             </NavLink>
           </SignedIn>
         </nav>
