@@ -14,7 +14,7 @@ const AlbumsTable = () => {
   const { albums, deleteAlbum } = useMusicStore();
 
   return (
-    <Table>
+    <Table className="min-w-[36rem]">
       <TableHeader>
         <TableRow className="border-white/[0.06] hover:bg-white/[0.03]">
           <TableHead className="w-[50px]"></TableHead>
@@ -32,7 +32,7 @@ const AlbumsTable = () => {
               <img
                 src={album.imageUrl}
                 alt={album.title}
-                className="size-11 rounded-lg object-cover shadow-md"
+                className="size-11 max-w-none rounded-lg object-cover shadow-md"
               />
             </TableCell>
             <TableCell className="font-semibold text-white">{album.title}</TableCell>

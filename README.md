@@ -5,7 +5,7 @@
 **Live demo: [vibe-music-1smc.onrender.com](https://vibe-music-1smc.onrender.com)**
 
 A music streaming app where you listen together: see what your friends are playing in real time, chat with
-them, and jump on a video call. Built with **React + TypeScript** on the front and **Express + Socket.IO +
+them, and jump on a voice or video call. Built with **React + TypeScript** on the front and **Express + Socket.IO +
 MongoDB** on the back.
 
 > The demo runs on Render's free tier and sleeps when idle. The first visit after a while can take about
@@ -29,7 +29,7 @@ MongoDB** on the back.
   Socket.IO as they press play.
 - **Real-time chat**: one-to-one messages, saved in MongoDB and delivered instantly to every tab the person has
   open.
-- **Video calls**: peer-to-peer WebRTC calls with ringing, accept / decline, mute, camera off and hang-up.
+- **Voice and video calls**: peer-to-peer WebRTC calls with ringing, accept / decline, mute, camera off, full screen and hang-up.
   Incoming calls ring on every page, and a 30-second ring timeout ends unanswered calls.
 - **Browse and search**: every song in one place, filtered by title or artist.
 - **Admin dashboard**: upload songs and albums to Cloudinary (song length is read from the audio file), delete
@@ -86,7 +86,7 @@ flowchart LR
 In production one Render web service runs everything: Express serves the API, Socket.IO and the built React app
 from the same address, so there is no CORS setup to manage.
 
-### Video call signalling
+### Call signalling
 
 ```mermaid
 sequenceDiagram
@@ -178,7 +178,7 @@ addresses change. Every push to `main` redeploys automatically.
 | Variable | Default | Purpose |
 |---|---|---|
 | `VITE_CLERK_PUBLISHABLE_KEY` | (none) | Clerk publishable key (required) |
-| `VITE_TURN_URL` / `VITE_TURN_USERNAME` / `VITE_TURN_CREDENTIAL` | (none) | Optional TURN server for video calls; without it, calls use public STUN servers and may not connect between some strict networks |
+| `VITE_TURN_URL` / `VITE_TURN_USERNAME` / `VITE_TURN_CREDENTIAL` | (none) | Optional TURN server for calls; without it, calls use public STUN servers and may not connect between some strict networks |
 
 ## Tech stack
 

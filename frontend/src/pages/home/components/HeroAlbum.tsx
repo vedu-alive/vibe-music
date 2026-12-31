@@ -45,12 +45,12 @@ const HeroAlbum = () => {
       <div className="absolute inset-0 bg-gradient-to-r from-ink-950/95 via-ink-950/70 to-ink-950/30" />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_85%_20%,rgba(247,144,30,0.25),transparent_55%)]" />
 
-      <div className="relative flex flex-col-reverse items-start gap-6 p-6 sm:flex-row sm:items-center sm:p-8 lg:p-10">
+      <div className="relative flex flex-col-reverse items-start gap-5 p-5 sm:flex-row sm:items-center sm:p-8 lg:p-10">
         <div className="min-w-0 flex-1">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-saffron-300/30 bg-saffron-300/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-saffron-200">
             <Sparkles className="size-3.5" /> Featured album
           </span>
-          <h2 className="heading-display mt-4 text-4xl font-semibold leading-[1.05] text-white sm:text-5xl lg:text-6xl">
+          <h2 className="heading-display mt-4 break-words text-3xl font-semibold leading-[1.05] text-white sm:text-5xl lg:text-6xl">
             {album.title}
           </h2>
           <p className="mt-3 text-sm text-stone-300">
@@ -69,7 +69,7 @@ const HeroAlbum = () => {
               type="button"
               onClick={handlePlay}
               disabled={starting || songIds.length === 0}
-              className="btn-brand inline-flex h-12 items-center gap-2 rounded-full px-7 text-sm disabled:opacity-60"
+              className="btn-brand inline-flex h-12 items-center gap-2 rounded-full px-5 text-sm sm:px-7 disabled:opacity-60"
             >
               {isThisAlbumPlaying && isPlaying ? (
                 <>
@@ -83,7 +83,7 @@ const HeroAlbum = () => {
             </button>
             <Link
               to={`/albums/${album._id}`}
-              className="inline-flex h-12 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-6 text-sm font-semibold text-white backdrop-blur transition-colors hover:bg-white/[0.12]"
+              className="inline-flex h-12 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-5 text-sm sm:px-6 font-semibold text-white backdrop-blur transition-colors hover:bg-white/[0.12]"
             >
               Open album <ArrowUpRight className="size-4" />
             </Link>

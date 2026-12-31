@@ -10,7 +10,7 @@ const SongCardGrid = ({ songs }: { songs: Song[] }) => {
   const isPlaying = useAudioPlayerStore((s) => s.isPlaying);
 
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+    <div className="grid grid-cols-2 gap-1 sm:gap-4 sm:grid-cols-3 xl:grid-cols-5">
       {songs.map((song, i) => {
         const isCurrent = currentId === song._id;
         return (

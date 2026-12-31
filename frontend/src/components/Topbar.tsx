@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import SignInOAuthButton from "./SignInOAuthButton";
 import { useAuthStore } from "@/store/useAuthStore";
 import { cn } from "@/lib/utils";
+import { Logo, Wordmark } from "@/assets/Logo";
 
 type Props = {
   title?: string;
@@ -17,15 +18,23 @@ const Topbar = ({ title, className, transparent = false }: Props) => {
   return (
     <header
       className={cn(
-        "top-0 z-20 flex items-center justify-between gap-4 px-5 py-3",
+        "top-0 z-20 flex items-center justify-between gap-3 px-4 py-3 md:px-5",
         transparent
           ? "absolute inset-x-0"
           : "sticky border-b border-white/[0.05] bg-ink-950/40 backdrop-blur-xl",
         className
       )}
     >
-      <div className="min-w-0 truncate text-sm font-medium text-stone-400">{title}</div>
-      <div className="flex items-center gap-3">
+      <div className="min-w-0 truncate text-sm font-medium text-stone-400">
+        {title ?? (
+          //* phones have no sidebar to carry the logo
+          <Link to="/" aria-label="Vibe Music home" className="flex items-center gap-2 md:hidden">
+            <Logo className="size-8" />
+            <Wordmark className="hidden min-[400px]:flex" />
+          </Link>
+        )}
+      </div>
+      <div className="flex shrink-0 items-center gap-3">
         {isAdmin && (
           <Link
             to="/admin"

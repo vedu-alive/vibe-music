@@ -16,7 +16,7 @@ const MessageInput = () => {
   };
 
   return (
-    <div className="border-t border-white/[0.06] p-4">
+    <div className="border-t border-white/[0.06] p-2 md:p-4">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -30,13 +30,13 @@ const MessageInput = () => {
           value={newMessage}
           maxLength={2000}
           onChange={(e) => setNewMessage(e.target.value)}
-          className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-stone-500 focus:outline-none focus-visible:ring-0"
+          className="min-w-0 flex-1 bg-transparent text-base md:text-sm text-white placeholder:text-stone-500 focus:outline-none focus-visible:ring-0"
         />
         <button
           type="submit"
           aria-label="Send message"
           disabled={!newMessage.trim()}
-          className="btn-brand flex size-9 shrink-0 items-center justify-center rounded-full disabled:opacity-40 disabled:shadow-none"
+          className="btn-brand flex size-10 shrink-0 md:size-9 items-center justify-center rounded-full disabled:opacity-40 disabled:shadow-none"
         >
           <SendHorizontal className="size-4" />
         </button>

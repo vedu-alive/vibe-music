@@ -9,7 +9,7 @@ const EmptyState = () => {
       </div>
       <div>
         <h3 className="heading-display text-xl font-semibold text-white">Your conversations</h3>
-        <p className="mt-1 text-sm text-stone-400">Pick a friend to start chatting or jump on a video call.</p>
+        <p className="mt-1 text-sm text-stone-400">Pick a friend to start chatting or jump on a call.</p>
       </div>
     </div>
   );

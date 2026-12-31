@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import QueueDialog from "./QueueDialog";
+import NowPlayingDialog from "./NowPlayingDialog";
 import CoverArt from "@/components/CoverArt";
 import Equalizer from "@/components/Equalizer";
 
@@ -43,6 +44,7 @@ const PlaybackControles = () => {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [queueOpen, setQueueOpen] = useState(false);
+  const [playerOpen, setPlayerOpen] = useState(false);
 
   //* keep the audio element's volume in sync with the slider
   useEffect(() => {
@@ -88,11 +90,71 @@ const PlaybackControles = () => {
   const iconBtn = "rounded-full text-stone-400 hover:bg-white/[0.06] hover:text-white";
 
   return (
-    <footer className="relative z-20 p-2">
+    <footer className="relative z-20 p-2 pt-0 md:pt-2">
       <QueueDialog open={queueOpen} onOpenChange={setQueueOpen} />
-      <div className="glass-strong mx-auto flex h-[4.75rem] items-center justify-between gap-4 rounded-2xl px-3 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.7)] sm:h-[5.25rem] sm:px-4">
+      <NowPlayingDialog
+        open={playerOpen}
+        onOpenChange={setPlayerOpen}
+        currentTime={currentTime}
+        duration={duration}
+        onSeek={handleSeek}
+        onShowQueue={() => {
+          setPlayerOpen(false);
+          setQueueOpen(true);
+        }}
+      />
+
+      {/* phones: mini player, tap it for the full one */}
+      <div className="glass-strong relative flex h-16 items-center gap-1 overflow-hidden rounded-2xl pl-2 pr-1 md:hidden">
+        <button
+          type="button"
+          onClick={() => setPlayerOpen(true)}
+          disabled={!currentSong}
+          aria-label={currentSong ? `Open player, ${currentSong.title}` : "Nothing playing"}
+          className="flex h-full min-w-0 flex-1 items-center gap-3 text-left"
+        >
+          {currentSong ? (
+            <>
+              <CoverArt src={currentSong.imageUrl} alt="" className="size-12 shrink-0 rounded-xl" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-white">{currentSong.title}</span>
+                <span className="block truncate text-xs text-stone-400">{currentSong.artist}</span>
+              </span>
+            </>
+          ) : (
+            <span className="pl-2 text-sm text-stone-500">Pick something to play</span>
+          )}
+        </button>
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={isPlaying ? "Pause" : "Play"}
+          className="size-11 rounded-full text-white [&_svg]:size-6"
+          onClick={togglePlay}
+          disabled={!currentSong}
+        >
+          {isPlaying ? <Pause className="fill-current" /> : <Play className="fill-current" />}
+        </Button>
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label="Next"
+          className="size-11 rounded-full text-stone-300 [&_svg]:size-5"
+          onClick={playNext}
+          disabled={!currentSong}
+        >
+          <SkipForward className="fill-current" />
+        </Button>
+        <span
+          className="absolute bottom-0 left-0 h-0.5 bg-brand"
+          style={{ width: `${duration ? Math.min(100, (currentTime / duration) * 100) : 0}%` }}
+          aria-hidden
+        />
+      </div>
+
+      <div className="glass-strong mx-auto hidden h-[4.75rem] items-center justify-between gap-4 rounded-2xl px-3 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.7)] md:flex md:h-[5.25rem] md:px-4">
         {/* Currently playing song */}
-        <div className="hidden w-[30%] min-w-[180px] items-center gap-3 sm:flex">
+        <div className="hidden w-[30%] min-w-[180px] items-center gap-3 md:flex">
           {currentSong ? (
             <>
               <div className="relative">
@@ -122,8 +184,8 @@ const PlaybackControles = () => {
         </div>
 
         {/* Player controls */}
-        <div className="flex max-w-full flex-1 flex-col items-center gap-1 sm:max-w-[45%]">
-          <div className="flex items-center gap-3 sm:gap-4">
+        <div className="flex max-w-full flex-1 flex-col items-center gap-1 md:max-w-[45%]">
+          <div className="flex items-center gap-3 md:gap-4">
             <Button
               size="icon"
               variant="ghost"
@@ -131,7 +193,7 @@ const PlaybackControles = () => {
               aria-pressed={shuffle}
               title={shuffle ? "Disable shuffle" : "Enable shuffle"}
               onClick={toggleShuffle}
-              className={cn("relative hidden sm:inline-flex", iconBtn, shuffle && "text-saffron-400 hover:text-saffron-300")}
+              className={cn("relative hidden md:inline-flex", iconBtn, shuffle && "text-saffron-400 hover:text-saffron-300")}
             >
               <Shuffle className="h-4 w-4" />
               {shuffle && <span className="absolute bottom-0.5 size-1 rounded-full bg-saffron-400" />}
@@ -157,13 +219,13 @@ const PlaybackControles = () => {
               aria-label={repeatLabel}
               title={repeatLabel}
               onClick={cycleRepeat}
-              className={cn("relative hidden sm:inline-flex", iconBtn, repeat !== "off" && "text-saffron-400 hover:text-saffron-300")}
+              className={cn("relative hidden md:inline-flex", iconBtn, repeat !== "off" && "text-saffron-400 hover:text-saffron-300")}
             >
               {repeat === "one" ? <Repeat1 className="h-4 w-4" /> : <Repeat className="h-4 w-4" />}
               {repeat !== "off" && <span className="absolute bottom-0.5 size-1 rounded-full bg-saffron-400" />}
             </Button>
           </div>
-          <div className="hidden w-full items-center gap-2.5 sm:flex">
+          <div className="hidden w-full items-center gap-2.5 md:flex">
             <div className="w-10 text-right text-[11px] tabular-nums text-stone-400">{formatTime(currentTime)}</div>
             <Slider
               value={[currentTime]}
@@ -178,7 +240,7 @@ const PlaybackControles = () => {
           </div>
         </div>
 
-        <div className="hidden w-[30%] min-w-[180px] items-center justify-end gap-2 sm:flex">
+        <div className="hidden w-[30%] min-w-[180px] items-center justify-end gap-2 md:flex">
           <Button
             size="icon"
             variant="ghost"

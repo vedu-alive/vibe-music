@@ -1,7 +1,10 @@
 import tailwindcssAnimate from "tailwindcss-animate";
+import plugin from "tailwindcss/plugin";
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ["class"],
+  //* no "stuck" hover styles after a tap on touch screens
+  future: { hoverOnlyWhenSupported: true },
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
@@ -95,5 +98,9 @@ export default {
       },
     },
   },
-  plugins: [tailwindcssAnimate],
+  plugins: [
+    tailwindcssAnimate,
+    //* touch:… applies on devices that cannot hover
+    plugin(({ addVariant }) => addVariant("touch", "@media (hover: none)")),
+  ],
 };

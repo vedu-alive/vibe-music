@@ -29,6 +29,8 @@ const PlayButton = ({ song, className, size = "md" }: Props) => {
         "btn-brand flex items-center justify-center rounded-full",
         size === "md" ? "size-12" : "size-9",
         "translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100",
+        //* there is no hover on touch screens, so keep it visible
+        "touch:translate-y-0 touch:opacity-100",
         isCurrentSong && "translate-y-0 opacity-100",
         className
       )}

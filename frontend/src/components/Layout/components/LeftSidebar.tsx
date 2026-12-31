@@ -29,8 +29,8 @@ const LeftSidebar = () => {
   }, [fetchAlbums]);
 
   return (
-    <aside className="flex h-full flex-col gap-2">
-      <div className="glass rounded-2xl p-3">
+    <aside className="scrollbar-none flex h-full flex-col gap-2 overflow-y-auto">
+      <div className="glass shrink-0 rounded-2xl p-3">
         <Link to="/" className="mb-3 flex items-center justify-center gap-2.5 px-2 pt-1 lg:justify-start">
           <Logo animated={isPlaying} className="size-9" />
           <Wordmark className="hidden lg:flex" />
@@ -51,7 +51,7 @@ const LeftSidebar = () => {
         </nav>
       </div>
 
-      <div className="glass flex min-h-0 flex-1 flex-col rounded-2xl p-3">
+      <div className="glass flex min-h-48 flex-1 flex-col rounded-2xl p-3">
         <div className="mb-2 flex items-center justify-center gap-2 px-2 py-1.5 text-stone-300 md:justify-start">
           <Library className="size-[1.15rem]" />
           <span className="hidden text-sm font-semibold md:inline">Your Library</span>

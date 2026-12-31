@@ -11,12 +11,12 @@ import { cn } from "@/lib/utils";
 import AlbumSongsTable from "./AlbumSongsTable";
 
 const AlbumSkeleton = () => (
-  <div className="p-8">
-    <div className="flex items-end gap-6">
-      <div className="skeleton size-52 rounded-2xl" />
+  <div className="p-5 sm:p-8">
+    <div className="flex flex-col sm:flex-row sm:items-end gap-6">
+      <div className="skeleton size-48 sm:size-52 rounded-2xl" />
       <div className="flex-1 space-y-3">
         <div className="skeleton h-4 w-20" />
-        <div className="skeleton h-12 w-2/3" />
+        <div className="skeleton h-12 w-2/3 max-w-full" />
         <div className="skeleton h-4 w-1/3" />
       </div>
     </div>
@@ -75,7 +75,7 @@ const Albums = () => {
           </div>
 
           <div className="relative z-10">
-            <div className="flex flex-col gap-6 px-6 pb-8 pt-20 sm:flex-row sm:items-end sm:px-8">
+            <div className="flex flex-col gap-6 px-5 pb-8 pt-20 sm:flex-row sm:items-end sm:px-8">
               <div className="relative shrink-0 animate-fade-up">
                 <div className="absolute -inset-3 rounded-[1.75rem] bg-brand opacity-25 blur-2xl" aria-hidden />
                 <CoverArt
@@ -86,7 +86,7 @@ const Albums = () => {
               </div>
               <div className="min-w-0 animate-fade-up [animation-delay:80ms]">
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-saffron-200">Album</p>
-                <h1 className="heading-display mt-3 text-4xl font-semibold leading-[1.02] text-white sm:text-6xl lg:text-7xl">
+                <h1 className="heading-display mt-3 break-words text-4xl font-semibold leading-[1.02] text-white sm:text-6xl lg:text-7xl">
                   {currentAlbum.title}
                 </h1>
                 <p className="mt-4 flex flex-wrap items-center gap-x-2 text-sm text-stone-300">
@@ -111,7 +111,7 @@ const Albums = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-5 px-6 pb-4 sm:px-8">
+            <div className="flex items-center gap-5 px-5 pb-4 sm:px-8">
               <button
                 type="button"
                 onClick={handlePlayAlbum}
@@ -140,7 +140,7 @@ const Albums = () => {
             </div>
 
             <div className="px-3 pb-10 sm:px-5">
-              <div className="grid grid-cols-[2rem_minmax(0,1fr)_4rem] md:grid-cols-[2rem_minmax(0,4fr)_minmax(0,2fr)_4rem] gap-4 border-b border-white/[0.06] px-4 py-2 text-xs font-medium uppercase tracking-wider text-stone-500">
+              <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_3rem] md:grid-cols-[2rem_minmax(0,4fr)_minmax(0,2fr)_4rem] gap-3 border-b border-white/[0.06] px-2 md:gap-4 md:px-4 py-2 text-xs font-medium uppercase tracking-wider text-stone-500">
                 <div className="text-center">#</div>
                 <div>Title</div>
                 <div className="hidden md:block">Date added</div>

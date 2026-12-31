@@ -22,7 +22,7 @@ const Admin = () => {
 
   if (!isAdmin && !isLoading) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-ink-950 text-stone-100">
+      <div className="flex h-dvh flex-col items-center justify-center gap-4 bg-ink-950 text-stone-100">
         <ShieldAlert className="size-10 text-saffron-400" />
         <p className="heading-display text-2xl font-semibold">Not authorized</p>
         <p className="text-sm text-stone-400">This area is only for administrators.</p>
@@ -34,7 +34,7 @@ const Admin = () => {
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-ink-950 text-stone-100">
+    <div className="relative min-h-dvh overflow-hidden bg-ink-950 text-stone-100">
       <div className="pointer-events-none absolute inset-0" aria-hidden>
         <div className="absolute -left-40 -top-40 size-[36rem] rounded-full bg-saffron-500/10 blur-[120px]" />
         <div className="absolute -right-40 top-20 size-[30rem] rounded-full bg-rose-600/10 blur-[120px]" />

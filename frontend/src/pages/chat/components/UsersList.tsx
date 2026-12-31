@@ -4,18 +4,20 @@ import UsersListSkeleton from "@/components/Skeletons/UserListSkeleton";
 import { cn } from "@/lib/utils";
 import { useChatStore } from "@/store/useChatStore";
 
-const UsersList = () => {
+const UsersList = ({ className }: { className?: string }) => {
   const { users, selectedUser, setSelectedUser, onlineUsers, isLoading } = useChatStore();
 
   return (
-    <div className="flex min-h-0 flex-col border-r border-white/[0.06]">
-      <p className="hidden px-5 pb-2 pt-5 text-xs font-semibold uppercase tracking-[0.18em] text-stone-500 lg:block">
+    <div className={cn("flex min-h-0 flex-col border-white/[0.06] md:border-r", className)}>
+      <p className="px-5 pb-2 pt-5 text-xs font-semibold uppercase tracking-[0.18em] text-stone-500 md:hidden lg:block">
         Friends
       </p>
       <ScrollArea className="min-h-0 flex-1">
         <div className="space-y-1 p-2 lg:p-3">
           {isLoading ? (
             <UsersListSkeleton />
+          ) : users.length === 0 ? (
+            <p className="p-4 text-center text-sm text-stone-400 md:hidden lg:block">No one else is here yet.</p>
           ) : (
             users.map((user) => {
               const active = selectedUser?.clerkId === user.clerkId;
@@ -27,7 +29,7 @@ const UsersList = () => {
                   onClick={() => setSelectedUser(user)}
                   aria-current={active ? "true" : undefined}
                   className={cn(
-                    "flex w-full items-center justify-center gap-3 rounded-xl p-2.5 text-left transition-colors lg:justify-start",
+                    "flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors md:justify-center lg:justify-start",
                     active
                       ? "bg-white/[0.08] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]"
                       : "hover:bg-white/[0.04]"
@@ -46,7 +48,7 @@ const UsersList = () => {
                       aria-label={online ? "Online" : "Offline"}
                     />
                   </div>
-                  <div className="hidden min-w-0 flex-1 lg:block">
+                  <div className="min-w-0 flex-1 md:hidden lg:block">
                     <p className="truncate text-sm font-semibold text-white">{user.fullName}</p>
                     <p className={cn("text-xs", online ? "text-emerald-300/80" : "text-stone-500")}>
                       {online ? "Online" : "Offline"}

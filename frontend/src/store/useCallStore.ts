@@ -45,7 +45,9 @@ interface CallStore {
   remoteStream: MediaStream | null;
   isMuted: boolean;
   isCameraOff: boolean;
-  startCall: (user: User) => Promise<void>;
+  /** false for voice calls */
+  isVideo: boolean;
+  startCall: (user: User, video: boolean) => Promise<void>;
   acceptCall: () => Promise<void>;
   rejectCall: () => void;
   endCall: () => void;
@@ -105,12 +107,15 @@ const getSocket = () => useChatStore.getState().socket;
 //* and the song is then streamed to the other person
 const pauseMusic = () => useAudioPlayerStore.getState().pause();
 
-const getMedia = () => navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+const getMedia = (video: boolean) => navigator.mediaDevices.getUserMedia({ video, audio: true });
 
-const mediaErrorMessage = (error: unknown) =>
+//* a voice call's offer has no video section, so the call type needs no extra signalling
+const offersVideo = (offer: RTCSessionDescriptionInit) => /^m=video /m.test(offer.sdp ?? "");
+
+const mediaErrorMessage = (error: unknown, video: boolean) =>
   error instanceof DOMException && error.name === "NotAllowedError"
-    ? "Camera / microphone permission was denied"
-    : "Could not access camera or microphone";
+    ? `${video ? "Camera / microphone" : "Microphone"} permission was denied`
+    : `Could not access ${video ? "camera or microphone" : "microphone"}`;
 
 const initialState = {
   status: "idle" as CallStatus,
@@ -121,6 +126,7 @@ const initialState = {
   remoteStream: null,
   isMuted: false,
   isCameraOff: false,
+  isVideo: true,
 };
 
 export const useCallStore = create<CallStore>((set, get) => {
@@ -199,7 +205,13 @@ export const useCallStore = create<CallStore>((set, get) => {
     pendingOffer = call.offer;
     pendingCandidates = earlyCandidates.get(call.from) ?? [];
     earlyCandidates = new Map();
-    set({ status: "ringing", peerUserId: call.from, peerName: call.fromName, peerImage: call.fromImage });
+    set({
+      status: "ringing",
+      peerUserId: call.from,
+      peerName: call.fromName,
+      peerImage: call.fromImage,
+      isVideo: offersVideo(call.offer),
+    });
     pauseMusic();
     startTone("incoming");
     startRingTimer(() => get().status === "ringing" && get().rejectCall());
@@ -270,13 +282,19 @@ export const useCallStore = create<CallStore>((set, get) => {
   return {
     ...initialState,
 
-    startCall: async (user) => {
+    startCall: async (user, video) => {
       if (get().status !== "idle") return;
-      set({ status: "calling", peerUserId: user.clerkId, peerName: user.fullName, peerImage: user.imageUrl });
+      set({
+        status: "calling",
+        peerUserId: user.clerkId,
+        peerName: user.fullName,
+        peerImage: user.imageUrl,
+        isVideo: video,
+      });
       pauseMusic();
       startTone("outgoing");
       try {
-        const localStream = await getMedia();
+        const localStream = await getMedia(video);
         if (get().status !== "calling") {
           localStream.getTracks().forEach((t) => t.stop()); //* cancelled meanwhile
           return;
@@ -294,13 +312,13 @@ export const useCallStore = create<CallStore>((set, get) => {
         });
       } catch (error) {
         console.error(error);
-        toast.error(mediaErrorMessage(error));
+        toast.error(mediaErrorMessage(error, video));
         cleanup();
       }
     },
 
     acceptCall: async () => {
-      const { status, peerUserId } = get();
+      const { status, peerUserId, isVideo } = get();
       if (status !== "ringing" || !peerUserId || !pendingOffer) return;
       const offer = pendingOffer;
       stopTone();
@@ -317,7 +335,7 @@ export const useCallStore = create<CallStore>((set, get) => {
       //* the call may be cancelled while we await; bail out instead of answering
       const stillAccepting = () => get().status === "connecting" && get().peerUserId === peerUserId;
       try {
-        const localStream = await getMedia();
+        const localStream = await getMedia(isVideo);
         if (!stillAccepting()) {
           localStream.getTracks().forEach((t) => t.stop());
           return;
@@ -335,7 +353,7 @@ export const useCallStore = create<CallStore>((set, get) => {
       } catch (error) {
         if (!stillAccepting()) return;
         console.error(error);
-        toast.error(mediaErrorMessage(error));
+        toast.error(mediaErrorMessage(error, isVideo));
         get().rejectCall();
       }
     },

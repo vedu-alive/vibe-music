@@ -41,7 +41,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   if (loading)
     return (
-      <div className="flex h-screen w-full flex-col items-center justify-center gap-5 bg-ink-950">
+      <div className="flex h-dvh w-full flex-col items-center justify-center gap-5 bg-ink-950">
         <div className="relative">
           <div className="absolute -inset-6 animate-pulse rounded-full bg-brand opacity-30 blur-2xl" aria-hidden />
           <Logo animated className="relative size-14" />

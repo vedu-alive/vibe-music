@@ -32,15 +32,16 @@ const Chat = () => {
 
   return (
     <main className="flex h-full flex-col">
-      <Topbar title="Messages" />
-      <div className="grid min-h-0 flex-1 grid-cols-[76px_1fr] lg:grid-cols-[280px_1fr]">
-        <UsersList />
-        <div className="flex min-h-0 flex-col">
+      <Topbar title="Messages" className={cn(selectedUser && "hidden md:flex")} />
+      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[76px_1fr] lg:grid-cols-[280px_1fr]">
+        {/* phones show either the friends list or the conversation */}
+        <UsersList className={cn(selectedUser && "hidden md:flex")} />
+        <div className={cn("min-h-0 min-w-0 flex-col md:flex", selectedUser ? "flex" : "hidden")}>
           {selectedUser ? (
             <>
               <ChatHeader />
               <ScrollArea className="min-h-0 flex-1">
-                <div className="space-y-3 px-5 py-6">
+                <div className="space-y-3 px-3 py-4 md:px-5 md:py-6">
                   {messageLoading ? (
                     <MessageSkeleton />
                   ) : (
@@ -59,7 +60,7 @@ const Chat = () => {
                           </Avatar>
                           <div
                             className={cn(
-                              "max-w-[72%] rounded-2xl px-4 py-2.5 shadow-sm",
+                              "max-w-[80%] md:max-w-[72%] rounded-2xl px-4 py-2.5 shadow-sm",
                               mine
                                 ? "rounded-br-md bg-gradient-to-br from-saffron-400 via-orange-500 to-rose-500 text-ink-950"
                                 : "rounded-bl-md border border-white/[0.06] bg-white/[0.06] text-stone-100"

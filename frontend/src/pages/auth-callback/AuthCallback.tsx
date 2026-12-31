@@ -26,7 +26,7 @@ const AuthCallback = () => {
   }, [isLoaded, user, navigate]);
 
   return (
-    <div className="relative flex h-screen w-full items-center justify-center overflow-hidden bg-ink-950">
+    <div className="relative flex h-dvh w-full items-center justify-center overflow-hidden bg-ink-950">
       <div className="pointer-events-none absolute inset-0" aria-hidden>
         <div className="absolute left-1/2 top-1/2 size-[30rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-saffron-500/15 blur-[120px] animate-aurora" />
       </div>
